@@ -42,12 +42,10 @@ Sparkle wird beim ersten Build automatisch nach `vendor/` geladen.
 
 ## Neue Version veröffentlichen
 
-```sh
-git tag v1.1.0
-git push origin v1.1.0
-```
+1. Versionsnummer in der Datei `VERSION` erhöhen (z. B. `1.1.0`).
+2. Committen und nach `main` pushen.
 
-Der Workflow `.github/workflows/release.yml` baut dann auf GitHub die App, erzeugt die DMG, signiert sie mit dem Sparkle-Schlüssel (Secret `SPARKLE_PRIVATE_KEY`) und legt ein Release mit `Stoppuhr.dmg` und `appcast.xml` an. Installierte Apps finden das Update über
+Der Workflow `.github/workflows/release.yml` baut dann auf GitHub die App, erzeugt die DMG, signiert sie mit dem Sparkle-Schlüssel (Secret `SPARKLE_PRIVATE_KEY`) und legt Tag `v1.1.0` sowie ein Release mit `Stoppuhr.dmg` und `appcast.xml` an. Installierte Apps finden das Update über
 `https://github.com/CountScampula/Stopwatch_App/releases/latest/download/appcast.xml`.
 
-Die Versionsnummer im Tag muss bei jedem Release höher sein als die vorige.
+Die Versionsnummer muss bei jedem Release höher sein als die vorige.
