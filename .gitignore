@@ -1,6 +1,7 @@
 Stoppuhr.app/
-/Stoppuhr
+Stoppuhr.dmg
+build/
+vendor/
 .DS_Store
-.build/
 *.xcuserstate
 xcuserdata/

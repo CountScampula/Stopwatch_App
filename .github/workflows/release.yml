@@ -1,0 +1,49 @@
+name: Release
+
+# Neue Version veröffentlichen:  git tag v1.1.0 && git push origin v1.1.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version aus Tag ermitteln
+        run: |
+          echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: App und DMG bauen
+        run: ./build.sh "$VERSION" dmg
+
+      - name: Änderungen seit letzter Version sammeln
+        run: |
+          PREV=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..$TAG"; else RANGE="$TAG"; fi
+          git log "$RANGE" --no-merges --pretty='- %s' > notes.md
+          [ -s notes.md ] || echo "- Version $VERSION" > notes.md
+          cat notes.md
+
+      - name: DMG signieren und appcast.xml erzeugen
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet cryptography
+          .venv/bin/python scripts/make_appcast.py "$VERSION" "$TAG" Stoppuhr.dmg notes.md appcast.xml
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" Stoppuhr.dmg appcast.xml \
+            --title "Stoppuhr $VERSION" \
+            --notes-file notes.md

@@ -1,5 +1,6 @@
 // Stoppuhr – eine kleine native Stoppuhr für macOS (ab macOS 12)
-// Bauen:  ./build.sh   (erzeugt Stoppuhr.app)
+// Bauen:  ./build.sh   (erzeugt Stoppuhr.app, lädt Sparkle beim ersten Mal herunter)
+// Auto-Update über Sparkle, Updates kommen aus den GitHub-Releases.
 //
 // Tasten im Hauptfenster:
 //   Leertaste = Start/Stopp   L = Runde   R = Zurücksetzen   M = Mini-Fenster ein/aus
@@ -9,6 +10,8 @@
 
 import SwiftUI
 import AppKit
+import Combine
+import Sparkle
 
 // MARK: - App
 
@@ -21,11 +24,58 @@ struct StoppuhrApp: App {
             ContentView()
                 .frame(minWidth: 320, idealWidth: 340, minHeight: 460, idealHeight: 540)
         }
+        .commands {
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesView(updater: appDelegate.updaterController.updater)
+            }
+        }
+    }
+}
+
+// MARK: - Updates (Sparkle)
+
+final class CheckForUpdatesViewModel: ObservableObject {
+    @Published var canCheckForUpdates = false
+
+    init(updater: SPUUpdater) {
+        updater.publisher(for: \.canCheckForUpdates)
+            .assign(to: &$canCheckForUpdates)
+    }
+}
+
+struct CheckForUpdatesView: View {
+    @ObservedObject private var viewModel: CheckForUpdatesViewModel
+    @State private var automaticChecks: Bool
+    private let updater: SPUUpdater
+
+    init(updater: SPUUpdater) {
+        self.updater = updater
+        self.viewModel = CheckForUpdatesViewModel(updater: updater)
+        _automaticChecks = State(initialValue: updater.automaticallyChecksForUpdates)
+    }
+
+    var body: some View {
+        Button("Nach Updates suchen …") {
+            updater.checkForUpdates()
+        }
+        .disabled(!viewModel.canCheckForUpdates)
+
+        Toggle("Automatisch nach Updates suchen", isOn: $automaticChecks)
+            .onChange(of: automaticChecks) { newValue in
+                updater.automaticallyChecksForUpdates = newValue
+            }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static private(set) var shared: AppDelegate?
+
+    // Startet die automatische Update-Prüfung (Einstellungen in Info.plist)
+    let updaterController = SPUStandardUpdaterController(
+        startingUpdater: true,
+        updaterDelegate: nil,
+        userDriverDelegate: nil
+    )
 
     private var miniPanel: FloatingPanel?
 

@@ -1,6 +1,15 @@
 # Stoppuhr für macOS
 
-Eine kleine native Stoppuhr für macOS (SwiftUI, ab macOS 12) mit Runden und einem schwebenden Mini-Fenster, das immer im Vordergrund bleibt.
+Eine kleine native Stoppuhr für macOS (SwiftUI, ab macOS 12, Apple Silicon und Intel) mit Runden, einem schwebenden Mini-Fenster und automatischen Updates.
+
+## Installieren
+
+1. Unter [**Releases**](https://github.com/CountScampula/Stopwatch_App/releases/latest) die Datei `Stoppuhr.dmg` herunterladen.
+2. DMG öffnen und **Stoppuhr** in den Ordner **Programme** ziehen.
+3. Beim ersten Start blockiert macOS die App, weil sie nicht von Apple notarisiert ist:
+   **Systemeinstellungen → Datenschutz & Sicherheit** → ganz unten bei „Stoppuhr wurde blockiert“ auf **Trotzdem öffnen** klicken. Das ist nur einmal nötig.
+
+Danach sucht die App einmal täglich nach Updates und installiert sie nach Rückfrage selbst. Manuell: **Stoppuhr → Nach Updates suchen …**
 
 ## Funktionen
 
@@ -8,31 +17,37 @@ Eine kleine native Stoppuhr für macOS (SwiftUI, ab macOS 12) mit Runden und ein
 - Runden: schnellste Runde grün, langsamste rot
 - Schwebendes Mini-Fenster: liegt über allen Fenstern, ist auf allen Schreibtischen und über Vollbild-Apps sichtbar, verschiebbar und nimmt der aktiven App beim Klicken nicht den Fokus
 - Misst mit der monotonen Systemuhr (unabhängig von Zeitumstellungen)
+- Automatische Updates über [Sparkle](https://sparkle-project.org)
 
 ## Tastenkürzel (Hauptfenster)
 
-| Taste      | Aktion              |
-|------------|---------------------|
-| Leertaste  | Start / Stopp       |
-| L          | Runde               |
-| R          | Zurücksetzen        |
-| M          | Mini-Fenster ein/aus|
-| ⌘Q         | Beenden             |
+| Taste      | Aktion               |
+|------------|----------------------|
+| Leertaste  | Start / Stopp        |
+| L          | Runde                |
+| R          | Zurücksetzen         |
+| M          | Mini-Fenster ein/aus |
+| ⌘Q         | Beenden              |
 
-## Bauen
+## Selbst bauen
 
 Voraussetzung: Xcode Command Line Tools (`xcode-select --install`).
 
 ```sh
-./build.sh
-open Stoppuhr.app
+./build.sh              # Stoppuhr.app (Version 0.0.0)
+./build.sh 1.2.0 dmg    # zusätzlich Stoppuhr.dmg
 ```
 
-Das Skript erzeugt `Stoppuhr.app` und signiert sie ad hoc für den eigenen Mac. Die App kann danach in den Programme-Ordner gezogen werden.
+Sparkle wird beim ersten Build automatisch nach `vendor/` geladen.
 
-Ohne App-Bundle zum schnellen Testen:
+## Neue Version veröffentlichen
 
 ```sh
-swiftc -parse-as-library -O Stoppuhr.swift -o Stoppuhr
-./Stoppuhr
+git tag v1.1.0
+git push origin v1.1.0
 ```
+
+Der Workflow `.github/workflows/release.yml` baut dann auf GitHub die App, erzeugt die DMG, signiert sie mit dem Sparkle-Schlüssel (Secret `SPARKLE_PRIVATE_KEY`) und legt ein Release mit `Stoppuhr.dmg` und `appcast.xml` an. Installierte Apps finden das Update über
+`https://github.com/CountScampula/Stopwatch_App/releases/latest/download/appcast.xml`.
+
+Die Versionsnummer im Tag muss bei jedem Release höher sein als die vorige.
