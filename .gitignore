@@ -1,0 +1,6 @@
+Stoppuhr.app/
+/Stoppuhr
+.DS_Store
+.build/
+*.xcuserstate
+xcuserdata/
