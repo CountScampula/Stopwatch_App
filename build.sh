@@ -53,8 +53,16 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resourc
 lipo -create -output "$APP/Contents/MacOS/$APP_NAME" "$BUILD/$APP_NAME-arm64" "$BUILD/$APP_NAME-x86_64"
 ditto "$VENDOR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 
-if [ -f AppIcon.icns ]; then
-    cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# App-Symbol aus assets/AppIcon.png (1024×1024) erzeugen
+if [ -f assets/AppIcon.png ]; then
+    ICONSET="$BUILD/AppIcon.iconset"
+    mkdir -p "$ICONSET"
+    for SIZE in 16 32 128 256 512; do
+        sips -z $SIZE $SIZE assets/AppIcon.png --out "$ICONSET/icon_${SIZE}x${SIZE}.png" >/dev/null
+        DOUBLE=$((SIZE * 2))
+        sips -z $DOUBLE $DOUBLE assets/AppIcon.png --out "$ICONSET/icon_${SIZE}x${SIZE}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 fi
 
 cat > "$APP/Contents/Info.plist" <<EOF
