@@ -1,59 +1,98 @@
-# Stoppuhr für macOS
+<p align="center">
+  <img src="assets/AppIcon.png" width="160" alt="Stoppuhr app icon">
+</p>
 
-Eine kleine native Stoppuhr mit Timer für macOS (SwiftUI, ab macOS 12, Apple Silicon und Intel) mit Runden, einem schwebenden Mini-Fenster und automatischen Updates.
+<h1 align="center">Stoppuhr</h1>
 
-## Installieren
+<p align="center">
+  A simple stopwatch and timer for macOS.<br>
+  Native SwiftUI app · macOS 12 or later · Apple Silicon &amp; Intel
+</p>
 
-1. Unter [**Releases**](https://github.com/CountScampula/Stopwatch_App/releases/latest) die Datei `Stoppuhr.dmg` herunterladen.
-2. DMG öffnen und **Stoppuhr** in den Ordner **Programme** ziehen.
-3. Beim ersten Start blockiert macOS die App, weil sie nicht von Apple notarisiert ist:
-   **Systemeinstellungen → Datenschutz & Sicherheit** → ganz unten bei „Stoppuhr wurde blockiert“ auf **Trotzdem öffnen** klicken. Das ist nur einmal nötig.
+<p align="center">
+  <a href="https://github.com/CountScampula/Stopwatch_App/releases/latest"><b>⬇︎ Download the latest version</b></a>
+</p>
 
-Danach sucht die App einmal täglich nach Updates und installiert sie nach Rückfrage selbst. Manuell: **Stoppuhr → Nach Updates suchen …**
+---
 
-## Funktionen
+## Features
 
-- Start/Stopp mit Hundertstelsekunden, ab einer Stunde mit Stundenanzeige
-- Runden: schnellste Runde grün, langsamste rot
-- Timer (Countdown): Dauer über Stunden/Minuten/Sekunden oder Schnellwahl (1–45 Min.), Fortschrittsring, Pause, Alarmton (wählbar, auf Wunsch wiederholt) und Mitteilung, wenn die App im Hintergrund ist
-- Erscheinungsbild: System, Hell oder Dunkel
-- Schwebendes Mini-Fenster: liegt über allen Fenstern, ist auf allen Schreibtischen und über Vollbild-Apps sichtbar, verschiebbar und nimmt der aktiven App beim Klicken nicht den Fokus
-- Symbol in der Menüleiste: Linksklick öffnet die Stoppuhr als Popover, Rechtsklick ein Menü; die laufende Zeit wird neben dem Symbol angezeigt
-- Gelber Fensterknopf minimiert die Uhr in die Menüleiste statt ins Dock (abschaltbar)
-- Einstellungen (⌘,): Erscheinungsbild, Timer-Ton, Menüleisten-Symbol, Zeit in der Menüleiste, Dock-Symbol ausblenden, Hundertstel, Mini-Fenster-Ebene, automatische Updates
-- Misst mit der monotonen Systemuhr (unabhängig von Zeitumstellungen)
-- Automatische Updates über [Sparkle](https://sparkle-project.org)
+- **Stopwatch** with hundredths of a second and lap times. The fastest lap is shown in green, the slowest in red.
+- **Timer (countdown)**. Set hours, minutes and seconds, or pick a preset (1–45 min). A progress ring shows the remaining time. When the time is up you get an alarm sound (selectable, optionally repeated) and a notification if the app is in the background.
+- **Floating mini window**. Stays on top of all other windows, on every desktop and above full-screen apps. Clicking it does not take focus away from the app you are working in.
+- **Menu bar icon** with the running time next to it. Left-click opens the clock as a popover, right-click opens a menu, for example to start a timer quickly.
+- **Minimize to the menu bar** instead of the Dock. If you like, you can hide the Dock icon completely.
+- **Appearance**: System, Light or Dark.
+- **Automatic updates** via [Sparkle](https://sparkle-project.org).
 
-## Tastenkürzel (Hauptfenster)
+The user interface is in German.
 
-| Taste      | Aktion               |
-|------------|----------------------|
-| Leertaste  | Start / Stopp        |
-| L          | Runde                |
-| R          | Zurücksetzen         |
-| T          | Stoppuhr/Timer wechseln |
-| M          | Mini-Fenster ein/aus |
-| ⌘,         | Einstellungen        |
-| ⌘1         | Stoppuhr-Fenster     |
-| ⌘Q         | Beenden              |
+## Installation
 
-## Selbst bauen
+1. Download `Stoppuhr.dmg` from the [latest release](https://github.com/CountScampula/Stopwatch_App/releases/latest).
+2. Open the DMG and drag **Stoppuhr** into the **Applications** folder.
+3. The app is not notarized by Apple, so macOS blocks it on first launch. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to the message about Stoppuhr. You only need to do this once.
 
-Voraussetzung: Xcode Command Line Tools (`xcode-select --install`).
+After that, the app checks for updates once a day and installs them after asking you. To check manually, choose **Stoppuhr → Nach Updates suchen …** (Check for Updates).
+
+## Keyboard shortcuts
+
+| Key   | Action                       |
+|-------|------------------------------|
+| Space | Start / stop                 |
+| L     | Lap                          |
+| R     | Reset                        |
+| T     | Switch stopwatch / timer     |
+| M     | Show / hide mini window      |
+| ⌘,    | Settings                     |
+| ⌘1    | Main window                  |
+| ⌘Q    | Quit                         |
+
+## Build from source
+
+You need the Xcode Command Line Tools. A full Xcode installation is not required.
 
 ```sh
-./build.sh              # Stoppuhr.app (Version 0.0.0)
-./build.sh 1.2.0 dmg    # zusätzlich Stoppuhr.dmg
+xcode-select --install
 ```
 
-Sparkle wird beim ersten Build automatisch nach `vendor/` geladen.
+Clone the repository and build the app:
 
-## Neue Version veröffentlichen
+```sh
+git clone https://github.com/CountScampula/Stopwatch_App.git
+cd Stopwatch_App
+./build.sh
+open Stoppuhr.app
+```
 
-1. Versionsnummer in der Datei `VERSION` erhöhen (z. B. `1.1.0`).
-2. Committen und nach `main` pushen.
+`build.sh` downloads the Sparkle framework into `vendor/` on the first run, compiles a universal binary (arm64 + x86_64), assembles `Stoppuhr.app` and signs it ad hoc for your own Mac.
 
-Der Workflow `.github/workflows/release.yml` baut dann auf GitHub die App, erzeugt die DMG, signiert sie mit dem Sparkle-Schlüssel (Secret `SPARKLE_PRIVATE_KEY`) und legt Tag `v1.1.0` sowie ein Release mit `Stoppuhr.dmg` und `appcast.xml` an. Installierte Apps finden das Update über
+Optional arguments:
+
+```sh
+./build.sh 1.4.0        # build with version number 1.4.0
+./build.sh 1.4.0 dmg    # additionally create Stoppuhr.dmg
+```
+
+A self-built app still points to this repository's update feed. Updates will replace it with the official release build.
+
+## Releasing a new version
+
+1. Increase the version number in the `VERSION` file (for example `1.4.0`).
+2. Commit and push to `main`.
+
+The GitHub Actions workflow in `.github/workflows/release.yml` then builds the app, creates the DMG, signs it with the Sparkle key (repository secret `SPARKLE_PRIVATE_KEY`) and publishes a release with `Stoppuhr.dmg` and `appcast.xml`. Installed apps find the update via
 `https://github.com/CountScampula/Stopwatch_App/releases/latest/download/appcast.xml`.
 
-Die Versionsnummer muss bei jedem Release höher sein als die vorige.
+Each release needs a higher version number than the previous one.
+
+## Project structure
+
+| Path                            | Contents                                        |
+|---------------------------------|-------------------------------------------------|
+| `Stoppuhr.swift`                | The whole app (SwiftUI + AppKit)                |
+| `build.sh`                      | Builds the app bundle and, optionally, the DMG  |
+| `assets/`                       | App icon (PNG and SVG source)                   |
+| `scripts/make_appcast.py`       | Signs the DMG and writes the Sparkle appcast    |
+| `.github/workflows/release.yml` | Release workflow                                |
+| `VERSION`                       | Current version number                          |
