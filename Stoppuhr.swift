@@ -1,17 +1,18 @@
-// Stoppuhr – eine kleine native Stoppuhr für macOS (ab macOS 12)
+// Stoppuhr – eine kleine native Stoppuhr mit Timer für macOS (ab macOS 12)
 // Bauen:  ./build.sh   (erzeugt Stoppuhr.app, lädt Sparkle beim ersten Mal herunter)
 // Auto-Update über Sparkle, Updates kommen aus den GitHub-Releases.
 //
 // Tasten im Hauptfenster:
-//   Leertaste = Start/Stopp   L = Runde   R = Zurücksetzen   M = Mini-Fenster ein/aus
-//   ⌘, = Einstellungen        ⌘1 = Stoppuhr-Fenster
+//   Leertaste = Start/Stopp   L = Runde   R = Zurücksetzen   T = Stoppuhr/Timer wechseln
+//   M = Mini-Fenster ein/aus  ⌘, = Einstellungen           ⌘1 = Hauptfenster
 //
-// Menüleiste: Linksklick öffnet die Stoppuhr als Popover, Rechtsklick ein Menü.
+// Menüleiste: Linksklick öffnet die Uhr als Popover, Rechtsklick ein Menü.
 
 import SwiftUI
 import AppKit
 import Combine
 import Sparkle
+import UserNotifications
 
 // MARK: - Einstellungen
 
@@ -22,6 +23,11 @@ enum Prefs {
     static let minimizeToMenuBar = "minimizeToMenuBar"
     static let showHundredths    = "showHundredths"
     static let miniAboveAll      = "miniAboveAll"
+    static let appearance        = "appearance"        // system | light | dark
+    static let mode              = "mode"              // stopwatch | timer
+    static let timerDuration     = "timerDuration"     // Sekunden
+    static let timerSound        = "timerSound"
+    static let timerRepeatSound  = "timerRepeatSound"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -30,7 +36,12 @@ enum Prefs {
             showDockIcon: true,
             minimizeToMenuBar: true,
             showHundredths: true,
-            miniAboveAll: false
+            miniAboveAll: false,
+            appearance: AppearanceOption.system.rawValue,
+            mode: ClockMode.stopwatch.rawValue,
+            timerDuration: 300.0,
+            timerSound: "Glass",
+            timerRepeatSound: true
         ])
     }
 
@@ -39,10 +50,56 @@ enum Prefs {
     }
 }
 
+enum AppearanceOption: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "System"
+        case .light:  return "Hell"
+        case .dark:   return "Dunkel"
+        }
+    }
+
+    var nsAppearance: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light:  return NSAppearance(named: .aqua)
+        case .dark:   return NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+enum ClockMode: String, CaseIterable, Identifiable {
+    case stopwatch, timer
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .stopwatch: return "Stoppuhr"
+        case .timer:     return "Timer"
+        }
+    }
+}
+
 // Zustand, den mehrere Fenster anzeigen
 final class AppState: ObservableObject {
     static let shared = AppState()
+
     @Published var miniVisible = false
+    @Published var mode: ClockMode {
+        didSet { UserDefaults.standard.set(mode.rawValue, forKey: Prefs.mode) }
+    }
+
+    private init() {
+        Prefs.registerDefaults()
+        mode = ClockMode(rawValue: UserDefaults.standard.string(forKey: Prefs.mode) ?? "") ?? .stopwatch
+    }
+
+    func toggleMode() {
+        mode = (mode == .stopwatch) ? .timer : .stopwatch
+    }
 }
 
 // MARK: - App
@@ -66,10 +123,12 @@ struct StoppuhrApp: App {
                 CheckForUpdatesView(updater: appDelegate.updaterController.updater)
             }
             CommandGroup(before: .windowList) {
-                Button("Stoppuhr-Fenster") { appDelegate.showMainWindow() }
+                Button("Hauptfenster") { appDelegate.showMainWindow() }
                     .keyboardShortcut("1", modifiers: .command)
                 Button("Mini-Fenster ein/aus") { appDelegate.toggleMini() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
+                Button("Stoppuhr/Timer wechseln") { AppState.shared.toggleMode() }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
                 Divider()
             }
         }
@@ -117,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
 
     private let sw = Stopwatch.shared
+    private let countdown = CountdownTimer.shared
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var miniPanel: FloatingPanel?
@@ -143,7 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         // Menüleisten-Anzeige bei Start/Stopp/Reset aktualisieren
-        sw.objectWillChange
+        Publishers.Merge(sw.objectWillChange, countdown.objectWillChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.updateStatusItem() }
@@ -165,6 +225,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Einstellungen anwenden
 
     func applySettings() {
+        // Erscheinungsbild
+        let appearance = AppearanceOption(
+            rawValue: UserDefaults.standard.string(forKey: Prefs.appearance) ?? ""
+        ) ?? .system
+        if NSApp.appearance?.name != appearance.nsAppearance?.name {
+            NSApp.appearance = appearance.nsAppearance
+        }
+
         let showIcon = Prefs.bool(Prefs.showMenuBarIcon)
         // Ohne Menüleisten-Symbol muss das Dock-Symbol bleiben, sonst ist die App unerreichbar
         let showDock = Prefs.bool(Prefs.showDockIcon) || !showIcon
@@ -189,15 +257,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func createMainWindow() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 540),
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 560),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "Stoppuhr"
         window.contentViewController = NSHostingController(rootView: ContentView())
-        window.setContentSize(NSSize(width: 340, height: 540))
-        window.minSize = NSSize(width: 320, height: 460)
+        window.setContentSize(NSSize(width: 340, height: 560))
+        window.minSize = NSSize(width: 320, height: 500)
         window.isReleasedWhenClosed = false
 
         let autosaveName = "StoppuhrHauptfenster"
@@ -238,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 rootView: SettingsView(updater: updaterController.updater)
             )
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
+                contentRect: NSRect(x: 0, y: 0, width: 480, height: 560),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
@@ -321,24 +389,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let symbol = sw.isRunning ? "stopwatch.fill" : "stopwatch"
+        let showTime = Prefs.bool(Prefs.showTimeInMenuBar)
+        let timerActive = countdown.state != .idle
+        var symbol: String
+        var title = ""
+
+        if timerActive {
+            // Ein laufender oder abgelaufener Timer hat Vorrang
+            symbol = "timer"
+            if countdown.state == .finished {
+                title = "Zeit um!"
+            } else if showTime {
+                title = formatCountdown(countdown.remaining)
+            }
+        } else {
+            symbol = sw.isRunning ? "stopwatch.fill" : "stopwatch"
+            if showTime && (sw.isRunning || sw.accumulated > 0) {
+                title = formatTime(sw.elapsed, hundredths: false)
+            }
+        }
+
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Stoppuhr")
         image?.isTemplate = true
         button.image = image
 
-        let showTime = Prefs.bool(Prefs.showTimeInMenuBar)
-        let hasTime = sw.isRunning || sw.accumulated > 0
-        if showTime && hasTime {
-            button.attributedTitle = NSAttributedString(
-                string: " " + formatTime(sw.elapsed, hundredths: false),
-                attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize,
-                                                                    weight: .regular)]
-            )
-        } else {
+        if title.isEmpty {
             button.title = ""
+        } else {
+            var attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+            ]
+            if countdown.state == .finished {
+                attributes[.foregroundColor] = NSColor.systemRed
+            }
+            button.attributedTitle = NSAttributedString(string: " " + title, attributes: attributes)
         }
 
-        if showTime && sw.isRunning { startStatusTimer() } else { stopStatusTimer() }
+        let needsTicking = showTime && (sw.isRunning || countdown.state == .running)
+        if needsTicking { startStatusTimer() } else { stopStatusTimer() }
     }
 
     private func startStatusTimer() {
@@ -399,19 +487,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        func add(_ title: String, _ action: Selector, enabled: Bool = true, state: Bool = false) {
+        @discardableResult
+        func add(_ title: String, _ action: Selector, to target: NSMenu? = nil,
+                 enabled: Bool = true, state: Bool = false) -> NSMenuItem {
             let entry = NSMenuItem(title: title, action: action, keyEquivalent: "")
             entry.target = self
             entry.isEnabled = enabled
             entry.state = state ? .on : .off
+            (target ?? menu).addItem(entry)
+            return entry
+        }
+
+        func header(_ title: String) {
+            let entry = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            entry.isEnabled = false
             menu.addItem(entry)
         }
 
+        header("Stoppuhr")
         add(sw.isRunning ? "Stopp" : "Start", #selector(menuToggle))
         add("Runde", #selector(menuLap), enabled: sw.isRunning)
         add("Zurücksetzen", #selector(menuReset), enabled: !sw.isRunning && sw.accumulated > 0)
         menu.addItem(.separator())
-        add("Stoppuhr-Fenster anzeigen", #selector(showMainWindow))
+
+        header("Timer")
+        switch countdown.state {
+        case .idle:
+            add("Start (\(formatCountdown(countdown.duration)))", #selector(menuTimerToggle),
+                enabled: countdown.duration > 0)
+        case .running:
+            add("Pause", #selector(menuTimerToggle))
+        case .paused:
+            add("Fortsetzen", #selector(menuTimerToggle))
+        case .finished:
+            add("Alarm beenden", #selector(menuTimerToggle))
+        }
+        add("Abbrechen", #selector(menuTimerReset), enabled: countdown.state != .idle)
+
+        let presets = NSMenu()
+        for minutes in CountdownTimer.presetMinutes {
+            let entry = add("\(minutes) Min.", #selector(menuStartPreset(_:)), to: presets)
+            entry.tag = minutes
+        }
+        let presetItem = NSMenuItem(title: "Timer starten mit", action: nil, keyEquivalent: "")
+        presetItem.submenu = presets
+        menu.addItem(presetItem)
+        menu.addItem(.separator())
+
+        add("Hauptfenster anzeigen", #selector(showMainWindow))
         add("Mini-Fenster", #selector(toggleMini), state: AppState.shared.miniVisible)
         menu.addItem(.separator())
         add("Einstellungen …", #selector(showSettings))
@@ -424,6 +547,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuToggle() { sw.toggle() }
     @objc private func menuLap() { sw.lap() }
     @objc private func menuReset() { sw.reset() }
+    @objc private func menuTimerToggle() { countdown.toggle() }
+    @objc private func menuTimerReset() { countdown.reset() }
+    @objc private func menuStartPreset(_ sender: NSMenuItem) {
+        AppState.shared.mode = .timer
+        countdown.start(minutes: sender.tag)
+    }
     @objc private func menuCheckForUpdates() { updaterController.checkForUpdates(nil) }
     @objc private func menuQuit() { NSApp.terminate(nil) }
 }
@@ -463,7 +592,9 @@ final class DraggableHostingView<Content: View>: NSHostingView<Content> {
     override var mouseDownCanMoveWindow: Bool { true }
 }
 
-// MARK: - Modell
+// MARK: - Modell: Stoppuhr
+
+private var systemUptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
 struct Lap: Identifiable {
     let id = UUID()
@@ -482,12 +613,9 @@ final class Stopwatch: ObservableObject {
     private var startUptime: TimeInterval?
     private var lastLapTotal: TimeInterval = 0
 
-    // Monotone Systemuhr – unabhängig von Zeitumstellungen
-    private var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
-
     var elapsed: TimeInterval {
         if let start = startUptime {
-            return accumulated + (uptime - start)
+            return accumulated + (systemUptime - start)
         }
         return accumulated
     }
@@ -498,13 +626,13 @@ final class Stopwatch: ObservableObject {
 
     func start() {
         guard !isRunning else { return }
-        startUptime = uptime
+        startUptime = systemUptime
         isRunning = true
     }
 
     func stop() {
         guard isRunning, let start = startUptime else { return }
-        accumulated += uptime - start
+        accumulated += systemUptime - start
         startUptime = nil
         isRunning = false
     }
@@ -524,6 +652,178 @@ final class Stopwatch: ObservableObject {
     }
 }
 
+// MARK: - Modell: Timer
+
+final class CountdownTimer: ObservableObject {
+    static let shared = CountdownTimer()
+    static let presetMinutes = [1, 3, 5, 10, 15, 20, 30, 45]
+
+    enum State { case idle, running, paused, finished }
+
+    @Published private(set) var state: State = .idle
+    @Published var duration: TimeInterval {
+        didSet { UserDefaults.standard.set(duration, forKey: Prefs.timerDuration) }
+    }
+
+    private var endUptime: TimeInterval?
+    private var pausedRemaining: TimeInterval = 0
+    private var fireTimer: Timer?
+    private var askedForNotifications = false
+
+    private init() {
+        Prefs.registerDefaults()
+        duration = max(0, UserDefaults.standard.double(forKey: Prefs.timerDuration))
+    }
+
+    var remaining: TimeInterval {
+        switch state {
+        case .idle:     return duration
+        case .running:  return max(0, (endUptime ?? systemUptime) - systemUptime)
+        case .paused:   return pausedRemaining
+        case .finished: return 0
+        }
+    }
+
+    /// 1 = voll, 0 = abgelaufen
+    var progress: Double {
+        guard duration > 0 else { return 0 }
+        return min(1, max(0, remaining / duration))
+    }
+
+    func toggle() {
+        switch state {
+        case .idle, .paused: start()
+        case .running:       pause()
+        case .finished:      reset()
+        }
+    }
+
+    func start() {
+        switch state {
+        case .idle:
+            guard duration > 0 else { return }
+            schedule(duration)
+        case .paused:
+            schedule(pausedRemaining)
+        case .finished:
+            TimerAlarm.stop()
+            guard duration > 0 else { return }
+            schedule(duration)
+        case .running:
+            return
+        }
+        requestNotificationPermission()
+    }
+
+    func start(minutes: Int) {
+        reset()
+        duration = TimeInterval(minutes * 60)
+        start()
+    }
+
+    func pause() {
+        guard state == .running else { return }
+        pausedRemaining = remaining
+        fireTimer?.invalidate()
+        fireTimer = nil
+        endUptime = nil
+        state = .paused
+    }
+
+    func reset() {
+        fireTimer?.invalidate()
+        fireTimer = nil
+        endUptime = nil
+        pausedRemaining = 0
+        state = .idle
+        TimerAlarm.stop()
+    }
+
+    private func schedule(_ seconds: TimeInterval) {
+        endUptime = systemUptime + seconds
+        state = .running
+        fireTimer?.invalidate()
+        let timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
+            self?.checkFinished()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        fireTimer = timer
+    }
+
+    private func checkFinished() {
+        guard state == .running else { return }
+        let rest = remaining
+        if rest > 0.05 {
+            schedule(rest)      // zu früh gefeuert (z. B. nach Ruhezustand) – nachstellen
+            return
+        }
+        fireTimer = nil
+        endUptime = nil
+        state = .finished
+        TimerAlarm.start()
+    }
+
+    private func requestNotificationPermission() {
+        guard !askedForNotifications else { return }
+        askedForNotifications = true
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+}
+
+// Ton und Mitteilung, wenn der Timer abläuft
+enum TimerAlarm {
+    static let sounds = ["Glass", "Ping", "Hero", "Submarine", "Funk", "Purr",
+                         "Blow", "Bottle", "Frog", "Morse", "Pop", "Sosumi", "Tink", "Basso"]
+
+    private static var repeatTimer: Timer?
+    private static var sound: NSSound?
+    private static var startedAt: Date?
+
+    static func start() {
+        TimerAlarm.stop()
+        TimerAlarm.notify()
+        TimerAlarm.play()
+        NSApp.requestUserAttention(.criticalRequest)
+
+        guard Prefs.bool(Prefs.timerRepeatSound) else { return }
+        startedAt = Date()
+        let timer = Timer(timeInterval: 2.0, repeats: true) { _ in
+            // Höchstens eine Minute lang wiederholen
+            if let start = TimerAlarm.startedAt, Date().timeIntervalSince(start) > 60 {
+                TimerAlarm.stop()
+            } else {
+                TimerAlarm.play()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        repeatTimer = timer
+    }
+
+    static func stop() {
+        repeatTimer?.invalidate()
+        repeatTimer = nil
+        startedAt = nil
+        sound?.stop()
+        sound = nil
+    }
+
+    static func play(_ name: String? = nil) {
+        let soundName = name ?? UserDefaults.standard.string(forKey: Prefs.timerSound) ?? "Glass"
+        sound?.stop()
+        sound = NSSound(named: NSSound.Name(soundName))
+        sound?.play()
+    }
+
+    private static func notify() {
+        guard !NSApp.isActive else { return }
+        let content = UNMutableNotificationContent()
+        content.title = "Timer abgelaufen"
+        content.body = "Die eingestellte Zeit (\(formatCountdown(CountdownTimer.shared.duration))) ist um."
+        let request = UNNotificationRequest(identifier: "timer-finished", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { _ in }
+    }
+}
+
 // MARK: - Formatierung
 
 func formatTime(_ t: TimeInterval, hundredths: Bool = true) -> String {
@@ -540,7 +840,31 @@ func formatTime(_ t: TimeInterval, hundredths: Bool = true) -> String {
     return String(format: "%02d:%02d", m, s)
 }
 
+/// Countdown in ganzen Sekunden, aufgerundet (zeigt 00:01 bis zum Ende)
+func formatCountdown(_ t: TimeInterval) -> String {
+    let total = Int(max(0, t).rounded(.up))
+    let h = total / 3600
+    let m = (total / 60) % 60
+    let s = total % 60
+    if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
+    return String(format: "%02d:%02d", m, s)
+}
+
 // MARK: - Gemeinsame Bausteine
+
+struct ModePicker: View {
+    @ObservedObject private var state = AppState.shared
+
+    var body: some View {
+        Picker("Modus", selection: $state.mode) {
+            ForEach(ClockMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
 
 struct TimeDisplay: View {
     @ObservedObject var sw: Stopwatch
@@ -554,6 +878,111 @@ struct TimeDisplay: View {
                 .font(.system(size: size, weight: weight, design: .rounded).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+        }
+    }
+}
+
+struct CountdownDisplay: View {
+    @ObservedObject var timer: CountdownTimer
+    var size: CGFloat
+    var weight: Font.Weight = .light
+
+    var body: some View {
+        let animating = timer.state == .running || timer.state == .finished
+        TimelineView(.animation(minimumInterval: 0.05, paused: !animating)) { context in
+            let blinkOff = timer.state == .finished
+                && Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+            Text(formatCountdown(timer.remaining))
+                .font(.system(size: size, weight: weight, design: .rounded).monospacedDigit())
+                .foregroundColor(timer.state == .finished ? .red : .primary)
+                .opacity(blinkOff ? 0.3 : 1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+        }
+    }
+}
+
+struct CountdownRing: View {
+    @ObservedObject var timer: CountdownTimer
+    var diameter: CGFloat
+    var fontSize: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color.secondary.opacity(0.18), lineWidth: diameter * 0.045)
+            TimelineView(.animation(minimumInterval: 0.05, paused: timer.state != .running)) { _ in
+                Circle()
+                    .trim(from: 0, to: timer.progress)
+                    .stroke(Color.orange,
+                            style: StrokeStyle(lineWidth: diameter * 0.045, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            VStack(spacing: 4) {
+                CountdownDisplay(timer: timer, size: fontSize)
+                Text(timer.state == .finished ? "Zeit ist um!" : "von \(formatCountdown(timer.duration))")
+                    .font(.system(size: fontSize * 0.3))
+                    .foregroundColor(timer.state == .finished ? .red : .secondary)
+            }
+            .padding(diameter * 0.1)
+        }
+        .frame(width: diameter, height: diameter)
+    }
+}
+
+struct DurationPicker: View {
+    @ObservedObject var timer: CountdownTimer
+    var compact: Bool = false
+
+    private var hours: Binding<Int> {
+        Binding(get: { Int(timer.duration) / 3600 },
+                set: { setDuration(h: $0, m: minutesValue, s: secondsValue) })
+    }
+    private var minutes: Binding<Int> {
+        Binding(get: { minutesValue },
+                set: { setDuration(h: Int(timer.duration) / 3600, m: $0, s: secondsValue) })
+    }
+    private var seconds: Binding<Int> {
+        Binding(get: { secondsValue },
+                set: { setDuration(h: Int(timer.duration) / 3600, m: minutesValue, s: $0) })
+    }
+    private var minutesValue: Int { (Int(timer.duration) / 60) % 60 }
+    private var secondsValue: Int { Int(timer.duration) % 60 }
+
+    private func setDuration(h: Int, m: Int, s: Int) {
+        timer.duration = TimeInterval(h * 3600 + m * 60 + s)
+    }
+
+    var body: some View {
+        VStack(spacing: compact ? 8 : 12) {
+            HStack(spacing: 4) {
+                unit(hours, range: 0..<24, label: "Std.")
+                unit(minutes, range: 0..<60, label: "Min.")
+                unit(seconds, range: 0..<60, label: "Sek.")
+            }
+
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(CountdownTimer.presetMinutes, id: \.self) { m in
+                    Button("\(m) Min.") { timer.duration = TimeInterval(m * 60) }
+                        .controlSize(compact ? .small : .regular)
+                }
+            }
+        }
+    }
+
+    private func unit(_ value: Binding<Int>, range: Range<Int>, label: String) -> some View {
+        HStack(spacing: 2) {
+            Picker(label, selection: value) {
+                ForEach(range, id: \.self) { n in
+                    Text(String(format: "%02d", n)).tag(n)
+                }
+            }
+            .labelsHidden()
+            .frame(width: compact ? 58 : 64)
+            Text(label)
+                .font(compact ? .caption : .callout)
+                .foregroundColor(.secondary)
         }
     }
 }
@@ -581,6 +1010,43 @@ struct ControlButtons: View {
     }
 }
 
+struct TimerButtons: View {
+    @ObservedObject var timer: CountdownTimer
+    var size: CGFloat = 96
+    var spacing: CGFloat = 48
+
+    private var mainTitle: String {
+        switch timer.state {
+        case .idle:     return "Start"
+        case .running:  return "Pause"
+        case .paused:   return "Weiter"
+        case .finished: return "OK"
+        }
+    }
+
+    private var mainColor: Color {
+        switch timer.state {
+        case .idle, .paused: return .green
+        case .running:       return .orange
+        case .finished:      return .red
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            Button("Abbrechen") { timer.reset() }
+                .buttonStyle(RoundButtonStyle(color: .gray, size: size))
+                .disabled(timer.state == .idle)
+                .opacity(timer.state == .idle ? 0.4 : 1)
+
+            Button(mainTitle) { timer.toggle() }
+                .buttonStyle(RoundButtonStyle(color: mainColor, size: size))
+                .disabled(timer.state == .idle && timer.duration == 0)
+                .keyboardShortcut(.space, modifiers: [])
+        }
+    }
+}
+
 struct LapList: View {
     @ObservedObject var sw: Stopwatch
     @AppStorage(Prefs.showHundredths) private var showHundredths = true
@@ -593,7 +1059,7 @@ struct LapList: View {
                 Text(formatTime(lap.split, hundredths: showHundredths))
                     .font(.body.monospacedDigit())
             }
-            .foregroundStyle(color(for: lap))
+            .foregroundColor(color(for: lap))
         }
     }
 
@@ -617,7 +1083,7 @@ struct RoundButtonStyle: ButtonStyle {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 6)
-            .foregroundStyle(color)
+            .foregroundColor(color)
             .frame(width: size, height: size)
             .background(
                 Circle().fill(color.opacity(configuration.isPressed ? 0.35 : 0.18))
@@ -626,19 +1092,76 @@ struct RoundButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Inhalte der beiden Modi
+
+struct StopwatchPanel: View {
+    @ObservedObject private var sw = Stopwatch.shared
+    var compact: Bool = false
+
+    var body: some View {
+        VStack(spacing: compact ? 14 : 24) {
+            TimeDisplay(sw: sw, size: compact ? 42 : 60)
+                .padding(.horizontal)
+
+            ControlButtons(sw: sw, size: compact ? 72 : 96, spacing: compact ? 32 : 48)
+
+            if sw.laps.isEmpty {
+                Spacer(minLength: 0)
+                Text(compact ? "Noch keine Runden"
+                             : "Leertaste: Start/Stopp · L: Runde · R: Zurücksetzen\nT: Timer · M: Mini-Fenster")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                Spacer(minLength: 0)
+            } else {
+                LapList(sw: sw)
+            }
+        }
+    }
+}
+
+struct TimerPanel: View {
+    @ObservedObject private var timer = CountdownTimer.shared
+    var compact: Bool = false
+
+    var body: some View {
+        VStack(spacing: compact ? 12 : 20) {
+            if timer.state == .idle {
+                CountdownDisplay(timer: timer, size: compact ? 42 : 60)
+                    .padding(.horizontal)
+                DurationPicker(timer: timer, compact: compact)
+                    .padding(.horizontal, compact ? 0 : 16)
+            } else {
+                CountdownRing(timer: timer,
+                              diameter: compact ? 170 : 230,
+                              fontSize: compact ? 34 : 46)
+            }
+
+            TimerButtons(timer: timer, size: compact ? 72 : 96, spacing: compact ? 32 : 48)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 // MARK: - Hauptfenster
 
 struct ContentView: View {
-    @ObservedObject private var sw = Stopwatch.shared
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
-        VStack(spacing: 24) {
-            TimeDisplay(sw: sw, size: 60)
-                .padding(.top, 28)
-                .padding(.horizontal)
+        VStack(spacing: 20) {
+            ModePicker()
+                .padding(.horizontal, 50)
+                .padding(.top, 16)
 
-            ControlButtons(sw: sw)
+            Group {
+                switch state.mode {
+                case .stopwatch: StopwatchPanel()
+                case .timer:     TimerPanel()
+                }
+            }
+            .frame(maxHeight: .infinity)
 
             Button {
                 AppDelegate.shared.toggleMini()
@@ -646,30 +1169,33 @@ struct ContentView: View {
                 Label(state.miniVisible ? "Mini-Fenster ausblenden" : "Mini-Fenster (schwebend)",
                       systemImage: "pip")
             }
-
-            if sw.laps.isEmpty {
-                Spacer()
-                Text("Leertaste: Start/Stopp · L: Runde · R: Zurücksetzen · M: Mini-Fenster")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                    .padding(.bottom, 16)
-            } else {
-                LapList(sw: sw)
-            }
+            .padding(.bottom, 14)
         }
-        .frame(minWidth: 320, idealWidth: 340, minHeight: 460, idealHeight: 540)
+        .frame(minWidth: 320, idealWidth: 340, minHeight: 500, idealHeight: 560)
         .background(shortcutButtons)
     }
 
-    // Unsichtbare Knöpfe, damit L, R und M als Tastenkürzel funktionieren
+    // Unsichtbare Knöpfe, damit L, R, T und M als Tastenkürzel funktionieren
     private var shortcutButtons: some View {
         ZStack {
-            Button("Runde") { sw.lap() }
-                .keyboardShortcut("l", modifiers: [])
-            Button("Zurücksetzen") { if !sw.isRunning { sw.reset() } }
-                .keyboardShortcut("r", modifiers: [])
+            Button("Runde") {
+                if state.mode == .stopwatch { Stopwatch.shared.lap() }
+            }
+            .keyboardShortcut("l", modifiers: [])
+
+            Button("Zurücksetzen") {
+                switch state.mode {
+                case .stopwatch:
+                    if !Stopwatch.shared.isRunning { Stopwatch.shared.reset() }
+                case .timer:
+                    CountdownTimer.shared.reset()
+                }
+            }
+            .keyboardShortcut("r", modifiers: [])
+
+            Button("Modus wechseln") { state.toggleMode() }
+                .keyboardShortcut("t", modifiers: [])
+
             Button("Mini-Fenster") { AppDelegate.shared.toggleMini() }
                 .keyboardShortcut("m", modifiers: [])
         }
@@ -682,30 +1208,20 @@ struct ContentView: View {
 // MARK: - Popover in der Menüleiste
 
 struct PopoverView: View {
-    static let width: CGFloat = 290
-    static let height: CGFloat = 380
+    static let width: CGFloat = 300
+    static let height: CGFloat = 440
 
-    @ObservedObject private var sw = Stopwatch.shared
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
         VStack(spacing: 14) {
-            TimeDisplay(sw: sw, size: 42)
-                .padding(.top, 6)
-
-            ControlButtons(sw: sw, size: 72, spacing: 32)
+            ModePicker()
+                .padding(.horizontal, 30)
 
             Group {
-                if sw.laps.isEmpty {
-                    VStack {
-                        Spacer()
-                        Text("Noch keine Runden")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                } else {
-                    LapList(sw: sw)
+                switch state.mode {
+                case .stopwatch: StopwatchPanel(compact: true)
+                case .timer:     TimerPanel(compact: true)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -716,7 +1232,7 @@ struct PopoverView: View {
                 Button { AppDelegate.shared.showMainWindow() } label: {
                     Image(systemName: "macwindow")
                 }
-                .help("Stoppuhr-Fenster anzeigen")
+                .help("Hauptfenster anzeigen")
 
                 Button { AppDelegate.shared.toggleMini() } label: {
                     Image(systemName: state.miniVisible ? "pip.fill" : "pip")
@@ -746,30 +1262,63 @@ struct PopoverView: View {
 // MARK: - Mini-Fenster
 
 struct MiniView: View {
+    @ObservedObject private var state = AppState.shared
     @ObservedObject private var sw = Stopwatch.shared
+    @ObservedObject private var timer = CountdownTimer.shared
     var onClose: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            TimeDisplay(sw: sw, size: 28, weight: .medium)
-                .frame(minWidth: 160, alignment: .leading)
+            Image(systemName: state.mode == .timer ? "timer" : "stopwatch")
+                .font(.system(size: 13))
+                .foregroundColor(.secondary)
+                .help("Klicken zum Wechseln zwischen Stoppuhr und Timer")
+                .onTapGesture { state.toggleMode() }
 
-            Button { sw.toggle() } label: {
-                Image(systemName: sw.isRunning ? "pause.fill" : "play.fill")
-                    .foregroundStyle(sw.isRunning ? Color.red : Color.green)
+            Group {
+                switch state.mode {
+                case .stopwatch:
+                    TimeDisplay(sw: sw, size: 28, weight: .medium)
+                case .timer:
+                    CountdownDisplay(timer: timer, size: 28, weight: .medium)
+                }
             }
-            .help(sw.isRunning ? "Stopp" : "Start")
+            .frame(minWidth: 160, alignment: .leading)
 
-            Button { sw.isRunning ? sw.lap() : sw.reset() } label: {
-                Image(systemName: sw.isRunning ? "flag.fill" : "arrow.counterclockwise")
+            switch state.mode {
+            case .stopwatch:
+                Button { sw.toggle() } label: {
+                    Image(systemName: sw.isRunning ? "pause.fill" : "play.fill")
+                        .foregroundColor(sw.isRunning ? .red : .green)
+                }
+                .help(sw.isRunning ? "Stopp" : "Start")
+
+                Button { sw.isRunning ? sw.lap() : sw.reset() } label: {
+                    Image(systemName: sw.isRunning ? "flag.fill" : "arrow.counterclockwise")
+                }
+                .help(sw.isRunning ? "Runde" : "Zurücksetzen")
+                .disabled(!sw.isRunning && sw.accumulated == 0)
+
+            case .timer:
+                Button { timer.toggle() } label: {
+                    Image(systemName: timerIcon)
+                        .foregroundColor(timer.state == .running ? .orange
+                                         : timer.state == .finished ? .red : .green)
+                }
+                .help(timer.state == .running ? "Pause" : timer.state == .finished ? "Alarm beenden" : "Start")
+                .disabled(timer.state == .idle && timer.duration == 0)
+
+                Button { timer.reset() } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .help("Abbrechen")
+                .disabled(timer.state == .idle)
             }
-            .help(sw.isRunning ? "Runde" : "Zurücksetzen")
-            .disabled(!sw.isRunning && sw.accumulated == 0)
 
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundColor(.secondary)
             }
             .help("Mini-Fenster schließen")
         }
@@ -780,17 +1329,28 @@ struct MiniView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .fixedSize()
     }
+
+    private var timerIcon: String {
+        switch timer.state {
+        case .running:  return "pause.fill"
+        case .finished: return "checkmark"
+        default:        return "play.fill"
+        }
+    }
 }
 
 // MARK: - Einstellungen
 
 struct SettingsView: View {
+    @AppStorage(Prefs.appearance)        private var appearance = AppearanceOption.system.rawValue
     @AppStorage(Prefs.showMenuBarIcon)   private var showMenuBarIcon = true
     @AppStorage(Prefs.showTimeInMenuBar) private var showTimeInMenuBar = true
     @AppStorage(Prefs.showDockIcon)      private var showDockIcon = true
     @AppStorage(Prefs.minimizeToMenuBar) private var minimizeToMenuBar = true
     @AppStorage(Prefs.showHundredths)    private var showHundredths = true
     @AppStorage(Prefs.miniAboveAll)      private var miniAboveAll = false
+    @AppStorage(Prefs.timerSound)        private var timerSound = "Glass"
+    @AppStorage(Prefs.timerRepeatSound)  private var timerRepeatSound = true
 
     @State private var automaticUpdates: Bool
     private let updater: SPUUpdater
@@ -806,6 +1366,20 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            section("Erscheinungsbild") {
+                Picker("Darstellung", selection: $appearance) {
+                    ForEach(AppearanceOption.allCases) { option in
+                        Text(option.title).tag(option.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 260)
+                Text("„System“ folgt der Einstellung von macOS.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             section("Menüleiste und Dock") {
                 Toggle("Symbol in der Menüleiste anzeigen", isOn: $showMenuBarIcon)
                 Toggle("Laufende Zeit in der Menüleiste anzeigen", isOn: $showTimeInMenuBar)
@@ -815,16 +1389,34 @@ struct SettingsView: View {
                     .disabled(!showMenuBarIcon)
                 Toggle("Symbol im Dock anzeigen", isOn: $showDockIcon)
                     .disabled(!showMenuBarIcon)
-                if !showMenuBarIcon {
-                    Text("Ohne Menüleisten-Symbol bleibt das Dock-Symbol immer sichtbar.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text("Ohne Menüleisten-Symbol bleibt das Dock-Symbol immer sichtbar.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .opacity(showMenuBarIcon ? 0 : 1)
             }
 
             section("Anzeige") {
-                Toggle("Hundertstelsekunden anzeigen", isOn: $showHundredths)
+                Toggle("Hundertstelsekunden anzeigen (Stoppuhr)", isOn: $showHundredths)
                 Toggle("Mini-Fenster auch über Menüleiste und Dock halten", isOn: $miniAboveAll)
+            }
+
+            section("Timer") {
+                HStack {
+                    Picker("Ton", selection: $timerSound) {
+                        ForEach(TimerAlarm.sounds, id: \.self) { name in
+                            Text(name).tag(name)
+                        }
+                    }
+                    .frame(width: 200)
+                    Button {
+                        TimerAlarm.play(timerSound)
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                    }
+                    .help("Ton anhören")
+                }
+                Toggle("Ton wiederholen, bis der Alarm beendet wird (max. 1 Minute)",
+                       isOn: $timerRepeatSound)
             }
 
             section("Updates") {
@@ -836,12 +1428,12 @@ struct SettingsView: View {
                     Button("Jetzt nach Updates suchen …") { updater.checkForUpdates() }
                     Spacer()
                     Text("Version \(version)")
-                        .foregroundStyle(.secondary)
+                        .foregroundColor(.secondary)
                 }
             }
         }
         .padding(24)
-        .frame(width: 460, alignment: .leading)
+        .frame(width: 480, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 

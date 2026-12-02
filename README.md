@@ -1,6 +1,6 @@
 # Stoppuhr für macOS
 
-Eine kleine native Stoppuhr für macOS (SwiftUI, ab macOS 12, Apple Silicon und Intel) mit Runden, einem schwebenden Mini-Fenster und automatischen Updates.
+Eine kleine native Stoppuhr mit Timer für macOS (SwiftUI, ab macOS 12, Apple Silicon und Intel) mit Runden, einem schwebenden Mini-Fenster und automatischen Updates.
 
 ## Installieren
 
@@ -15,10 +15,12 @@ Danach sucht die App einmal täglich nach Updates und installiert sie nach Rück
 
 - Start/Stopp mit Hundertstelsekunden, ab einer Stunde mit Stundenanzeige
 - Runden: schnellste Runde grün, langsamste rot
+- Timer (Countdown): Dauer über Stunden/Minuten/Sekunden oder Schnellwahl (1–45 Min.), Fortschrittsring, Pause, Alarmton (wählbar, auf Wunsch wiederholt) und Mitteilung, wenn die App im Hintergrund ist
+- Erscheinungsbild: System, Hell oder Dunkel
 - Schwebendes Mini-Fenster: liegt über allen Fenstern, ist auf allen Schreibtischen und über Vollbild-Apps sichtbar, verschiebbar und nimmt der aktiven App beim Klicken nicht den Fokus
 - Symbol in der Menüleiste: Linksklick öffnet die Stoppuhr als Popover, Rechtsklick ein Menü; die laufende Zeit wird neben dem Symbol angezeigt
 - Gelber Fensterknopf minimiert die Uhr in die Menüleiste statt ins Dock (abschaltbar)
-- Einstellungen (⌘,): Menüleisten-Symbol, Zeit in der Menüleiste, Dock-Symbol ausblenden, Hundertstel, Mini-Fenster-Ebene, automatische Updates
+- Einstellungen (⌘,): Erscheinungsbild, Timer-Ton, Menüleisten-Symbol, Zeit in der Menüleiste, Dock-Symbol ausblenden, Hundertstel, Mini-Fenster-Ebene, automatische Updates
 - Misst mit der monotonen Systemuhr (unabhängig von Zeitumstellungen)
 - Automatische Updates über [Sparkle](https://sparkle-project.org)
 
@@ -29,6 +31,7 @@ Danach sucht die App einmal täglich nach Updates und installiert sie nach Rück
 | Leertaste  | Start / Stopp        |
 | L          | Runde                |
 | R          | Zurücksetzen         |
+| T          | Stoppuhr/Timer wechseln |
 | M          | Mini-Fenster ein/aus |
 | ⌘,         | Einstellungen        |
 | ⌘1         | Stoppuhr-Fenster     |
