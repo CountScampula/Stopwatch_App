@@ -21,6 +21,7 @@
 ## Features
 
 - **Stopwatch** with hundredths of a second and lap times. The fastest lap is shown in green, the slowest in red.
+- **Multiple timers with full-screen view**. Run up to 12 timers at once, each with its own label and duration, for example one per group on a projector. A finished timer flashes red until you acknowledge it.
 - **Timer (countdown)**. Set hours, minutes and seconds, or pick a preset (1–45 min). A progress ring shows the remaining time. When the time is up you get an alarm sound (selectable, optionally repeated) and a notification if the app is in the background.
 - **Floating mini window**. Stays on top of all other windows, on every desktop and above full-screen apps. Clicking it does not take focus away from the app you are working in.
 - **Menu bar icon** with the running time next to it. Left-click opens the clock as a popover, right-click opens a menu, for example to start a timer quickly.

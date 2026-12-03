@@ -22,6 +22,8 @@ Funktionen
 ----------
   - Stoppuhr mit Runden (schnellste gruen, langsamste rot)
   - Timer mit Schnellwahl, Fortschrittsring und Alarmton
+  - "Mehrere": bis zu 12 Timer gleichzeitig, einzeln beschriftbar, mit Vollbild
+    (z. B. fuer den Beamer)
   - Mini-Fenster, das immer ueber allen Programmen bleibt (nur Edge und Chrome)
   - Erscheinungsbild: System, Hell oder Dunkel
 
@@ -32,6 +34,7 @@ Tasten
   R          Zuruecksetzen bzw. Timer abbrechen
   T          Stoppuhr / Timer wechseln
   M          Mini-Fenster ein/aus
+  Bei "Mehrere": Leertaste = alle starten/pausieren, N = neuer Timer, F = Vollbild
 
 Hinweis
 -------

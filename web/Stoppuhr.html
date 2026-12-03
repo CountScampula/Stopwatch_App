@@ -77,6 +77,44 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ring .von{color:var(--muted);font-size:13px}
 .ring .von.alarm{color:var(--red);font-weight:600}
 
+/* Timer-Tafel (mehrere Timer) */
+body.breit .app{max-width:none;height:100vh;padding:14px 18px 12px}
+body.breit .kopf{max-width:620px;width:100%;margin:0 auto}
+#seiteTafel{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+.leiste{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+.leiste button{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 14px;font-weight:600;font-size:14px;box-shadow:var(--shadow)}
+.leiste button:hover:not(:disabled){border-color:var(--accent)}
+.leiste .haupt{background:var(--accent);color:#fff;border-color:var(--accent)}
+.gitter{flex:1;min-height:0;display:grid;gap:12px}
+.tkarte{container-type:size;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);border:3px solid transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5cqh;padding:3cqh 3cqw;min-height:0;min-width:0;position:relative}
+.tkarte.laeuft{border-color:color-mix(in srgb,var(--ring) 55%,transparent)}
+.tkarte.pause{border-color:color-mix(in srgb,var(--gray) 45%,transparent)}
+.tkarte.fertig{border-color:var(--red);animation:karteAlarm 1s steps(1) infinite;cursor:pointer}
+@keyframes karteAlarm{50%{background:color-mix(in srgb,var(--red) 16%,var(--panel))}}
+.tname{width:100%;border:0;border-bottom:2px dashed transparent;background:transparent;color:var(--ink);text-align:center;font:inherit;font-weight:700;
+  font-size:clamp(14px,min(7cqw,11cqh),72px);padding:0 8%;outline:none;text-overflow:ellipsis}
+.tname:hover,.tname:focus{border-bottom-color:var(--line)}
+.tname::placeholder{color:var(--muted);font-weight:500}
+.tdel{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);font-size:16px;width:28px;height:28px;border-radius:8px;opacity:.5}
+.tkarte:hover .tdel{opacity:1}
+.tdel:hover{background:var(--soft)}
+.tzeit{font-variant-numeric:tabular-nums;font-weight:300;line-height:1;white-space:nowrap;font-size:clamp(22px,min(24cqw,34cqh),400px)}
+.tkarte.fertig .tzeit{color:var(--red);font-weight:400}
+.tbalken{width:78%;height:clamp(4px,1.6cqh,14px);background:var(--soft);border-radius:99px;overflow:hidden}
+.tbalken i{display:block;height:100%;width:100%;background:var(--ring);border-radius:99px}
+.tdauer{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;color:var(--muted);font-size:clamp(12px,min(3.2cqw,5cqh),22px)}
+.tdauer input,.tdauer select{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:3px 6px}
+.tdauer input{width:4.2em;text-align:right;font-variant-numeric:tabular-nums}
+.tknoepfe{display:flex;gap:10px}
+.tbtn{border:0;border-radius:99px;font-weight:600;padding:.45em 1.3em;font-size:clamp(12px,min(3.6cqw,6cqh),26px)}
+.tbtn.gruen{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.tbtn.rot{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.tbtn.grau{background:color-mix(in srgb,var(--gray) 20%,transparent);color:var(--gray)}
+.tbtn.orange{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+body.vollbild .kopf,body.vollbild .hinweis,body.vollbild .fuss{display:none}
+body.vollbild .app{padding:12px}
+
 /* Fußzeile */
 .fuss{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;gap:8px}
 .fuss button{border:0;background:none;color:var(--muted);text-decoration:underline;padding:0;font-size:12px}
@@ -110,6 +148,7 @@ body.mini{flex-direction:row;justify-content:center;align-items:center;backgroun
     <div class="segment" role="tablist">
       <button id="tabStoppuhr" role="tab">Stoppuhr</button>
       <button id="tabTimer" role="tab">Timer</button>
+      <button id="tabTafel" role="tab" title="Mehrere Timer gleichzeitig, auch im Vollbild">Mehrere</button>
     </div>
     <button class="icon" id="btnMini" title="Mini-Fenster (immer im Vordergrund) – Taste M">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/></svg>
@@ -160,6 +199,17 @@ body.mini{flex-direction:row;justify-content:center;align-items:center;backgroun
     </div>
   </section>
 
+  <!-- Mehrere Timer (Tafel) -->
+  <section id="seiteTafel" style="display:none">
+    <div class="leiste">
+      <button id="tafelNeu">+ Timer</button>
+      <button id="tafelAlle" class="haupt">Alle starten</button>
+      <button id="tafelReset">Alle zurücksetzen</button>
+      <button id="tafelVoll">⛶ Vollbild</button>
+    </div>
+    <div class="gitter" id="tafelGitter"></div>
+  </section>
+
   <div class="hinweis" id="tastenHinweis">Leertaste: Start/Stopp · L: Runde · R: Zurücksetzen · T: Timer · M: Mini-Fenster</div>
   <div class="fuss"><span id="versionText"></span><button id="btnHilfe">Hilfe</button></div>
 </div>
@@ -197,7 +247,8 @@ body.mini{flex-direction:row;justify-content:center;align-items:center;backgroun
   <div class="dlg">
     <h2>Stoppuhr – Hilfe</h2>
     <div style="font-size:14px">
-      <p style="margin-top:0"><b>Tasten:</b> Leertaste = Start/Stopp · L = Runde · R = Zurücksetzen bzw. Timer abbrechen · T = Stoppuhr/Timer wechseln · M = Mini-Fenster</p>
+      <p style="margin-top:0"><b>Tasten:</b> Leertaste = Start/Stopp · L = Runde · R = Zurücksetzen bzw. Timer abbrechen · T = Modus wechseln · M = Mini-Fenster. Bei „Mehrere“: Leertaste = alle starten/pausieren · N = neuer Timer · F = Vollbild</p>
+      <p><b>Mehrere Timer:</b> Unter „Mehrere“ laufen bis zu 12 Timer gleichzeitig, jeder mit eigener Beschriftung (anklicken und tippen) und eigener Dauer. „⛶ Vollbild“ (Taste F) zeigt alle Timer bildschirmfüllend, z. B. für den Beamer. Ein abgelaufener Timer blinkt rot. Ein Klick auf die Karte beendet den Alarm.</p>
       <p><b>Mini-Fenster:</b> Ein kleines Fenster, das immer über allen anderen Programmen bleibt. Es funktioniert in Microsoft Edge und Google Chrome (nicht in Firefox und Safari).</p>
       <p><b>Timer im Hintergrund:</b> Der Alarm kommt auch, wenn das Fenster im Hintergrund liegt. Damit du ihn auch bei anderen Programmen bemerkst, erlaube in den Einstellungen die Mitteilungen.</p>
       <p><b>Speicherung:</b> Einstellungen, laufende Stoppuhr und Timer werden in diesem Browser gespeichert. Wird die Seite neu geladen, läuft alles weiter.</p>
@@ -209,7 +260,7 @@ body.mini{flex-direction:row;justify-content:center;align-items:center;backgroun
 
 <script>
 'use strict';
-const VERSION = '1.0';
+const VERSION = '1.1';
 const SPEICHER = 'stoppuhr-portabel-v1';
 const PRESETS = [1, 3, 5, 10, 15, 20, 30, 45];
 const TOENE = { glocke: 'Glocke', piep: 'Piepton', gong: 'Gong', digital: 'Digitalwecker', sanft: 'Sanft' };
@@ -219,8 +270,13 @@ const st = {
   modus: 'stoppuhr',
   einst: { theme: 'system', hundertstel: true, titel: true, ton: 'glocke', wiederholen: true },
   sw: { laeuft: false, startAt: 0, akku: 0, runden: [], letzteRunde: 0 },
-  tm: { zustand: 'bereit', dauer: 5 * 60000, endeAt: 0, restPause: 0 }
+  tm: { zustand: 'bereit', dauer: 5 * 60000, endeAt: 0, restPause: 0 },
+  tafel: { timer: [
+    { id: 't1', name: 'Gruppe 1', dauer: 10 * 60000, zustand: 'bereit', endeAt: 0, restPause: 0 },
+    { id: 't2', name: 'Gruppe 2', dauer: 10 * 60000, zustand: 'bereit', endeAt: 0, restPause: 0 }
+  ] }
 };
+const MAX_TAFEL = 12;
 
 function laden() {
   try {
@@ -230,6 +286,7 @@ function laden() {
     Object.assign(st.einst, d.einst || {});
     Object.assign(st.sw, d.sw || {});
     Object.assign(st.tm, d.tm || {});
+    if (d.tafel && Array.isArray(d.tafel.timer)) st.tafel.timer = d.tafel.timer;
   } catch (e) {}
 }
 function speichern() {
@@ -254,14 +311,16 @@ function formatCountdown(ms) {
   return (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
 }
 
-function tmRest() {
-  switch (st.tm.zustand) {
-    case 'laeuft':  return Math.max(0, st.tm.endeAt - jetzt());
-    case 'pause':   return st.tm.restPause;
+// Ein Timer-Objekt: { dauer, zustand: bereit|laeuft|pause|fertig, endeAt, restPause, (id, name) }
+function tRest(t) {
+  switch (t.zustand) {
+    case 'laeuft':  return Math.max(0, t.endeAt - jetzt());
+    case 'pause':   return t.restPause;
     case 'fertig':  return 0;
-    default:        return st.tm.dauer;
+    default:        return t.dauer;
   }
 }
+const tmRest = () => tRest(st.tm);
 
 /* ================= Stoppuhr ================= */
 function swUmschalten() {
@@ -282,48 +341,89 @@ function swZuruecksetzen() {
   speichern(); zeichnen();
 }
 
-/* ================= Timer ================= */
+/* ================= Timer (einzelner Timer und Tafel) ================= */
 let alarmTimeout = null;
+const alleTimer = () => [st.tm, ...st.tafel.timer];
+const etwasLaeuft = () => st.sw.laeuft || alleTimer().some(t => t.zustand === 'laeuft');
 
-function tmPlanen() {
+function tStart(t) {
+  if (t.zustand === 'pause') t.endeAt = jetzt() + t.restPause;
+  else { if (t.dauer <= 0) return; t.endeAt = jetzt() + t.dauer; }
+  t.zustand = 'laeuft';
+}
+function tPause(t) {
+  if (t.zustand !== 'laeuft') return;
+  t.restPause = Math.max(0, t.endeAt - jetzt());
+  t.zustand = 'pause';
+}
+function tReset(t) { t.zustand = 'bereit'; t.restPause = 0; }
+function tUmschalten(t) {
+  if (t.zustand === 'laeuft') tPause(t);
+  else if (t.zustand === 'fertig') tReset(t);
+  else { audioBereit(); tStart(t); }
+}
+function nachAenderung() { planen(); alarmPruefen(); speichern(); zeichnen(); schleifeStarten(); }
+
+// Ein einziger Wecker für den Timer, der als Nächstes abläuft
+function planen() {
   clearTimeout(alarmTimeout);
-  if (st.tm.zustand === 'laeuft') {
-    alarmTimeout = setTimeout(tmPruefen, Math.max(0, st.tm.endeAt - jetzt()) + 20);
-  }
+  const laufend = alleTimer().filter(t => t.zustand === 'laeuft');
+  if (!laufend.length) return;
+  const naechster = Math.min(...laufend.map(t => t.endeAt));
+  alarmTimeout = setTimeout(pruefen, Math.max(0, naechster - jetzt()) + 20);
 }
-function tmPruefen() {
-  if (st.tm.zustand === 'laeuft' && st.tm.endeAt - jetzt() <= 0) tmFertig();
-  else tmPlanen();
+function pruefen() {
+  let neu = false;
+  alleTimer().forEach(t => {
+    if (t.zustand === 'laeuft' && t.endeAt - jetzt() <= 0) { t.zustand = 'fertig'; neu = true; alarmStart(t); }
+  });
+  if (neu) { speichern(); zeichnen(); }
+  planen();
 }
-function tmStart() {
-  if (st.tm.zustand === 'pause') st.tm.endeAt = jetzt() + st.tm.restPause;
-  else { if (st.tm.dauer <= 0) return; st.tm.endeAt = jetzt() + st.tm.dauer; }
-  st.tm.zustand = 'laeuft';
-  audioBereit(); tmPlanen(); speichern(); zeichnen();
-}
-function tmPause() {
-  if (st.tm.zustand !== 'laeuft') return;
-  st.tm.restPause = Math.max(0, st.tm.endeAt - jetzt());
-  st.tm.zustand = 'pause';
-  tmPlanen(); speichern(); zeichnen();
-}
-function tmAbbrechen() {
-  st.tm.zustand = 'bereit'; st.tm.restPause = 0;
-  alarmStopp(); tmPlanen(); speichern(); zeichnen();
-}
-function tmUmschalten() {
-  if (st.tm.zustand === 'laeuft') tmPause();
-  else if (st.tm.zustand === 'fertig') tmAbbrechen();
-  else tmStart();
-}
-function tmFertig() {
-  st.tm.zustand = 'fertig';
-  speichern(); zeichnen(); alarmStart();
-}
+
+function tmStart() { audioBereit(); tStart(st.tm); nachAenderung(); }
+function tmPause() { tPause(st.tm); nachAenderung(); }
+function tmAbbrechen() { tReset(st.tm); nachAenderung(); }
+function tmUmschalten() { tUmschalten(st.tm); nachAenderung(); }
 function tmDauerSetzen(ms) {
   if (st.tm.zustand !== 'bereit') return;
   st.tm.dauer = Math.max(0, ms);
   speichern(); zeichnen();
+}
+
+/* ---- Tafel ---- */
+const tafelTimer = id => st.tafel.timer.find(t => t.id === id);
+function tafelNeu() {
+  const tt = st.tafel.timer;
+  if (tt.length >= MAX_TAFEL) return;
+  const vorlage = tt[tt.length - 1];
+  tt.push({ id: 't' + Date.now().toString(36) + Math.floor(Math.random() * 1000), name: 'Gruppe ' + (tt.length + 1),
+            dauer: vorlage ? vorlage.dauer : 10 * 60000, zustand: 'bereit', endeAt: 0, restPause: 0 });
+  nachAenderung();
+  // Beschriftung des neuen Timers gleich zum Ändern auswählen
+  const feld = $('tafelGitter').querySelector('.tkarte:last-child .tname');
+  if (feld) { feld.focus(); feld.select(); }
+}
+function tafelEntfernen(id) {
+  const t = tafelTimer(id);
+  if (!t) return;
+  if (t.zustand === 'laeuft' && !confirm('„' + (t.name || 'Timer') + '“ läuft noch. Trotzdem entfernen?')) return;
+  st.tafel.timer = st.tafel.timer.filter(x => x.id !== id);
+  nachAenderung();
+}
+function tafelAlleUmschalten() {
+  const tt = st.tafel.timer;
+  if (tt.some(t => t.zustand === 'laeuft')) tt.forEach(tPause);
+  else { audioBereit(); tt.forEach(t => { if (t.zustand === 'bereit' || t.zustand === 'pause') tStart(t); }); }
+  nachAenderung();
+}
+function tafelAlleZuruecksetzen() { st.tafel.timer.forEach(tReset); nachAenderung(); }
+
+function vollbildUmschalten() {
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  if (st.modus !== 'tafel') modusWechseln('tafel');
+  const el = document.documentElement;
+  (el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => {});
 }
 
 /* ================= Töne (WebAudio, keine Dateien nötig) ================= */
@@ -367,30 +467,39 @@ function tonSpielen(name = st.einst.ton) {
 }
 
 let alarmIntervall = null, alarmBeginn = 0, titelIntervall = null;
-function alarmStart() {
-  alarmStopp();
+function alarmStart(t) {
   tonSpielen();
-  mitteilung();
+  mitteilung(t);
   alarmBeginn = jetzt();
-  if (st.einst.wiederholen) {
+  if (st.einst.wiederholen && !alarmIntervall) {
     alarmIntervall = setInterval(() => {
-      if (jetzt() - alarmBeginn > 60000) { alarmStopp(false); return; }
+      if (jetzt() - alarmBeginn > 60000) { clearInterval(alarmIntervall); alarmIntervall = null; return; }
       tonSpielen();
     }, 2500);
   }
   // Fenstertitel blinkt, damit man den Alarm auch in der Taskleiste sieht
-  let an = false;
-  titelIntervall = setInterval(() => { an = !an; document.title = an ? '⏰ Zeit ist um!' : 'Stoppuhr'; }, 800);
+  if (!titelIntervall) {
+    let an = false;
+    titelIntervall = setInterval(() => {
+      an = !an;
+      const f = alleTimer().find(x => x.zustand === 'fertig');
+      document.title = an ? '⏰ ' + ((f && f.name) ? f.name + ': ' : '') + 'Zeit ist um!' : 'Stoppuhr';
+    }, 800);
+  }
 }
-function alarmStopp(titelAuch = true) {
+// Alarm endet erst, wenn kein Timer mehr abgelaufen ist
+function alarmPruefen() {
+  if (alleTimer().some(t => t.zustand === 'fertig')) return;
   clearInterval(alarmIntervall); alarmIntervall = null;
-  if (titelAuch) { clearInterval(titelIntervall); titelIntervall = null; }
+  clearInterval(titelIntervall); titelIntervall = null;
 }
-function mitteilung() {
+function mitteilung(t) {
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     if (document.visibilityState === 'visible' && document.hasFocus()) return;
-    const n = new Notification('Timer abgelaufen', { body: 'Die eingestellte Zeit (' + formatCountdown(st.tm.dauer) + ') ist um.', tag: 'stoppuhr-timer', requireInteraction: true });
+    const n = new Notification(t && t.name ? t.name + ': Zeit ist um' : 'Timer abgelaufen', {
+      body: 'Die eingestellte Zeit (' + formatCountdown(t ? t.dauer : st.tm.dauer) + ') ist um.',
+      tag: 'stoppuhr-' + ((t && t.id) || 'timer'), requireInteraction: true });
     n.onclick = () => { window.focus(); n.close(); };
   } catch (e) {}
 }
@@ -414,11 +523,21 @@ function knopf(el, text, farbe, aus = false) {
 
 function zeichnen() {
   // Modus
-  const istSw = st.modus === 'stoppuhr';
+  const istSw = st.modus === 'stoppuhr', istTm = st.modus === 'timer', istTafel = st.modus === 'tafel';
   $('tabStoppuhr').classList.toggle('aktiv', istSw);
-  $('tabTimer').classList.toggle('aktiv', !istSw);
+  $('tabTimer').classList.toggle('aktiv', istTm);
+  $('tabTafel').classList.toggle('aktiv', istTafel);
   $('seiteStoppuhr').style.display = istSw ? 'contents' : 'none';
-  $('seiteTimer').style.display = istSw ? 'none' : 'contents';
+  $('seiteTimer').style.display = istTm ? 'contents' : 'none';
+  $('seiteTafel').style.display = istTafel ? 'flex' : 'none';
+  if (document.body.classList.contains('breit') !== istTafel) {
+    document.body.classList.toggle('breit', istTafel);
+    tafelSchluessel = '';
+  }
+  const hinweis = istTafel
+    ? 'Leertaste: alle starten/pausieren · N: neuer Timer · F: Vollbild · T: Modus wechseln · Beschriftung anklicken zum Ändern'
+    : 'Leertaste: Start/Stopp · L: Runde · R: Zurücksetzen · T: Modus wechseln · M: Mini-Fenster';
+  if ($('tastenHinweis').textContent !== hinweis) $('tastenHinweis').textContent = hinweis;
 
   // Stoppuhr
   $('swZeit').textContent = formatStoppuhr(swVergangen());
@@ -447,17 +566,91 @@ function zeichnen() {
     $('tmH').value = Math.floor(sek / 3600); $('tmM').value = Math.floor(sek / 60) % 60; $('tmS').value = sek % 60;
   }
 
+  // Tafel
+  if (istTafel) tafelZeichnen();
+
   // Fenstertitel
   if (!titelIntervall) {
     let titel = 'Stoppuhr';
     if (st.einst.titel) {
+      const naechster = tafelNaechster();
       if (z === 'laeuft' || z === 'pause') titel = '⏱ ' + formatCountdown(rest) + (z === 'pause' ? ' (Pause)' : '') + ' – Timer';
+      else if (naechster) titel = '⏱ ' + formatCountdown(tRest(naechster)) + ' – ' + (naechster.name || 'Timer');
       else if (st.sw.laeuft) titel = '⏱ ' + formatStoppuhr(swVergangen(), false) + ' – Stoppuhr';
     }
     if (document.title !== titel) document.title = titel;
   }
 
   miniZeichnen();
+}
+
+/* ---- Tafel zeichnen ---- */
+const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Der laufende Tafel-Timer, der als Nächstes abläuft
+function tafelNaechster() {
+  const l = st.tafel.timer.filter(t => t.zustand === 'laeuft');
+  return l.length ? l.reduce((a, b) => (a.endeAt <= b.endeAt ? a : b)) : null;
+}
+function karteHTML(t) {
+  const bereit = t.zustand === 'bereit';
+  const sekGesamt = Math.round(t.dauer / 1000);
+  const [txt, farbe] = { bereit: ['Start', 'gruen'], laeuft: ['Pause', 'orange'], pause: ['Weiter', 'gruen'], fertig: ['OK', 'rot'] }[t.zustand];
+  return `<div class="tkarte ${t.zustand}" data-id="${esc(t.id)}">
+    <button class="tdel" data-akt="entfernen" title="Timer entfernen">✕</button>
+    <input class="tname" value="${esc(t.name || '')}" placeholder="Beschriftung …" maxlength="40" aria-label="Beschriftung" spellcheck="false">
+    <div class="tzeit">${formatCountdown(tRest(t))}</div>
+    <div class="tbalken"><i></i></div>
+    ${bereit ? `<div class="tdauer">
+      <input type="number" class="tmin" min="0" max="999" value="${Math.floor(sekGesamt / 60)}" aria-label="Minuten"> Min.
+      <input type="number" class="tsek" min="0" max="59" value="${sekGesamt % 60}" aria-label="Sekunden"> Sek.
+      <select class="tpreset" aria-label="Schnellwahl"><option value="">Schnellwahl</option>${PRESETS.map(m => `<option value="${m}">${m} Min.</option>`).join('')}</select>
+    </div>` : ''}
+    <div class="tknoepfe">
+      <button class="tbtn ${farbe}" data-akt="haupt" ${bereit && t.dauer === 0 ? 'disabled' : ''}>${txt}</button>
+      <button class="tbtn grau" data-akt="reset" ${bereit ? 'disabled' : ''}>Zurücksetzen</button>
+    </div>
+  </div>`;
+}
+let tafelSchluessel = '';
+function tafelZeichnen() {
+  const g = $('tafelGitter'), tt = st.tafel.timer;
+  // Karten nur neu aufbauen, wenn sich Anzahl oder Zustand ändern (nicht beim Tippen von Beschriftung oder Dauer)
+  const schluessel = tt.map(t => t.id + ':' + t.zustand).join('|');
+  if (schluessel !== tafelSchluessel) {
+    const aktiv = document.activeElement, fokusId = aktiv && aktiv.classList && aktiv.classList.contains('tname') ? aktiv.closest('.tkarte').dataset.id : null;
+    tafelSchluessel = schluessel;
+    g.innerHTML = tt.length ? tt.map(karteHTML).join('') : '<div class="hinweis" style="grid-column:1/-1;align-self:center">Noch keine Timer. Klicke auf „+ Timer“.</div>';
+    tafelLayout();
+    if (fokusId) { const f = g.querySelector(`[data-id="${CSS.escape(fokusId)}"] .tname`); if (f) f.focus(); }
+  }
+  tt.forEach(t => {
+    const k = g.querySelector(`[data-id="${CSS.escape(t.id)}"]`);
+    if (!k) return;
+    const r = tRest(t), zeit = formatCountdown(r), el = k.querySelector('.tzeit');
+    if (el.textContent !== zeit) el.textContent = zeit;
+    const anteil = t.dauer > 0 ? Math.min(1, Math.max(0, r / t.dauer)) : 0;
+    k.querySelector('.tbalken i').style.width = (anteil * 100).toFixed(2) + '%';
+    if (t.zustand === 'bereit') k.querySelector('[data-akt=haupt]').disabled = t.dauer === 0;
+  });
+  const laeuft = tt.some(t => t.zustand === 'laeuft');
+  $('tafelAlle').textContent = laeuft ? 'Alle pausieren' : 'Alle starten';
+  $('tafelAlle').disabled = !tt.length;
+  $('tafelReset').disabled = !tt.some(t => t.zustand !== 'bereit');
+  $('tafelNeu').disabled = tt.length >= MAX_TAFEL;
+  $('tafelVoll').textContent = document.fullscreenElement ? '✕ Vollbild beenden' : '⛶ Vollbild';
+}
+// Raster so wählen, dass die Karten möglichst groß werden
+function tafelLayout() {
+  const g = $('tafelGitter'), n = Math.max(1, st.tafel.timer.length);
+  const W = g.clientWidth || window.innerWidth, H = g.clientHeight || window.innerHeight;
+  let spalten = 1, beste = 0;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c), w = W / c, h = H / r;
+    const groesse = Math.min(w / 1.45, h);
+    if (groesse > beste + 0.5) { beste = groesse; spalten = c; }
+  }
+  g.style.gridTemplateColumns = `repeat(${spalten}, minmax(0, 1fr))`;
+  g.style.gridTemplateRows = `repeat(${Math.ceil(n / spalten)}, minmax(0, 1fr))`;
 }
 
 let rundenSchluessel = '';
@@ -478,11 +671,11 @@ function rundenZeichnen() {
 let schleife = null;
 function tick() {
   zeichnen();
-  if (st.tm.zustand === 'laeuft' && tmRest() <= 0) tmFertig();
-  schleife = (st.sw.laeuft || st.tm.zustand === 'laeuft') ? requestAnimationFrame(tick) : null;
+  if (alleTimer().some(t => t.zustand === 'laeuft' && tRest(t) <= 0)) pruefen();
+  schleife = etwasLaeuft() ? requestAnimationFrame(tick) : null;
 }
 function schleifeStarten() {
-  if (!schleife && (st.sw.laeuft || st.tm.zustand === 'laeuft')) schleife = requestAnimationFrame(tick);
+  if (!schleife && etwasLaeuft()) schleife = requestAnimationFrame(tick);
   pipSchleifeStarten();
 }
 /* Eigene Schleife im Mini-Fenster: läuft flüssig, auch wenn das Hauptfenster minimiert ist */
@@ -490,12 +683,12 @@ let pipSchleifeAktiv = false;
 function pipTick() {
   if (!pipFenster) { pipSchleifeAktiv = false; return; }
   miniZeichnen();
-  if (st.tm.zustand === 'laeuft' && tmRest() <= 0) tmFertig();
-  if (st.sw.laeuft || st.tm.zustand === 'laeuft') pipFenster.requestAnimationFrame(pipTick);
+  if (alleTimer().some(t => t.zustand === 'laeuft' && tRest(t) <= 0)) pruefen();
+  if (etwasLaeuft()) pipFenster.requestAnimationFrame(pipTick);
   else { pipSchleifeAktiv = false; miniZeichnen(); }
 }
 function pipSchleifeStarten() {
-  if (pipFenster && !pipSchleifeAktiv && (st.sw.laeuft || st.tm.zustand === 'laeuft')) {
+  if (pipFenster && !pipSchleifeAktiv && etwasLaeuft()) {
     pipSchleifeAktiv = true; pipFenster.requestAnimationFrame(pipTick);
   }
 }
@@ -511,7 +704,8 @@ const ICON = {
   zurueck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
   stoppuhr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4M12 2v3"/></svg>',
-  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/></svg>'
+  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/></svg>',
+  tafel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>'
 };
 
 async function miniUmschalten() {
@@ -535,9 +729,16 @@ async function miniUmschalten() {
       <button id="mNeben"></button>
     </div>`;
   d.getElementById('mModus').onclick = () => { modusWechseln(); schleifeStarten(); };
-  d.getElementById('mHaupt').onclick = () => { audioBereit(); st.modus === 'stoppuhr' ? swUmschalten() : tmUmschalten(); schleifeStarten(); };
+  d.getElementById('mHaupt').onclick = () => {
+    audioBereit();
+    if (st.modus === 'stoppuhr') swUmschalten();
+    else if (st.modus === 'tafel') tafelAlleUmschalten();
+    else tmUmschalten();
+    schleifeStarten();
+  };
   d.getElementById('mNeben').onclick = () => {
     if (st.modus === 'stoppuhr') st.sw.laeuft ? swRunde() : swZuruecksetzen();
+    else if (st.modus === 'tafel') tafelAlleZuruecksetzen();
     else tmAbbrechen();
   };
   pipFenster.addEventListener('keydown', tastendruck);
@@ -551,11 +752,30 @@ function miniZeichnen() {
   const d = pipFenster.document, g = id => d.getElementById(id);
   if (!g('mZeit')) return;
   const sw = st.modus === 'stoppuhr', z = st.tm.zustand;
-  g('mModus').innerHTML = sw ? ICON.stoppuhr : ICON.timer;
+  g('mModus').innerHTML = sw ? ICON.stoppuhr : st.modus === 'tafel' ? ICON.tafel : ICON.timer;
   const zeit = g('mZeit');
+  const haupt = g('mHaupt'), neben = g('mNeben');
+  if (st.modus === 'tafel') {
+    // Zeigt den Timer, der als Nächstes abläuft (bzw. einen abgelaufenen)
+    const tt = st.tafel.timer, fertig = tt.find(t => t.zustand === 'fertig');
+    const zeige = fertig || tafelNaechster() || tt.find(t => t.zustand === 'pause') || tt[0];
+    zeit.textContent = zeige ? formatCountdown(tRest(zeige)) : '--:--';
+    zeit.title = zeige ? (zeige.name || 'Timer') : '';
+    zeit.classList.toggle('alarm', !!fertig);
+    const laeuft = tt.some(t => t.zustand === 'laeuft');
+    haupt.innerHTML = laeuft ? ICON.pause : ICON.play;
+    haupt.style.color = laeuft ? 'var(--accent)' : 'var(--green)';
+    haupt.title = laeuft ? 'Alle pausieren' : 'Alle starten';
+    haupt.disabled = !tt.length;
+    neben.innerHTML = ICON.zurueck;
+    neben.title = 'Alle zurücksetzen';
+    neben.disabled = !tt.some(t => t.zustand !== 'bereit');
+    return;
+  }
+  zeit.title = '';
   zeit.textContent = sw ? formatStoppuhr(swVergangen()) : formatCountdown(tmRest());
   zeit.classList.toggle('alarm', !sw && z === 'fertig');
-  const haupt = g('mHaupt'), neben = g('mNeben');
+  haupt.disabled = false;
   if (sw) {
     haupt.innerHTML = st.sw.laeuft ? ICON.pause : ICON.play;
     haupt.style.color = st.sw.laeuft ? 'var(--red)' : 'var(--green)';
@@ -575,8 +795,10 @@ function miniZeichnen() {
 }
 
 /* ================= Bedienung ================= */
+const MODI = ['stoppuhr', 'timer', 'tafel'];
 function modusWechseln(m) {
-  st.modus = m || (st.modus === 'stoppuhr' ? 'timer' : 'stoppuhr');
+  st.modus = m || MODI[(MODI.indexOf(st.modus) + 1) % MODI.length];
+  if (st.modus !== 'tafel' && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   speichern(); zeichnen();
 }
 
@@ -586,6 +808,16 @@ function tastendruck(e) {
   const t = e.target && e.target.tagName;
   if (t === 'SELECT' || t === 'INPUT') return;
   const k = e.key.toLowerCase();
+  if (st.modus === 'tafel') {
+    if (e.key === ' ') { e.preventDefault(); tafelAlleUmschalten(); }
+    else if (k === 'n') { e.preventDefault(); tafelNeu(); }
+    else if (k === 'f') vollbildUmschalten();
+    else if (k === 't') modusWechseln();
+    else if (k === 'm') miniUmschalten();
+    else return;
+    schleifeStarten();
+    return;
+  }
   if (e.key === ' ') { e.preventDefault(); st.modus === 'stoppuhr' ? swUmschalten() : tmUmschalten(); }
   else if (k === 'l') { if (st.modus === 'stoppuhr') swRunde(); }
   else if (k === 'r') { st.modus === 'stoppuhr' ? swZuruecksetzen() : tmAbbrechen(); }
@@ -609,6 +841,58 @@ function einrichten() {
   // Knöpfe
   $('tabStoppuhr').onclick = () => modusWechseln('stoppuhr');
   $('tabTimer').onclick = () => modusWechseln('timer');
+  $('tabTafel').onclick = () => modusWechseln('tafel');
+
+  // Tafel: Knöpfe und Karten (Ereignisse zentral am Raster)
+  $('tafelNeu').onclick = tafelNeu;
+  $('tafelAlle').onclick = tafelAlleUmschalten;
+  $('tafelReset').onclick = tafelAlleZuruecksetzen;
+  $('tafelVoll').onclick = vollbildUmschalten;
+  const gitter = $('tafelGitter');
+  gitter.addEventListener('click', e => {
+    const karte = e.target.closest('.tkarte'); if (!karte) return;
+    const t = tafelTimer(karte.dataset.id); if (!t) return;
+    const knopf = e.target.closest('[data-akt]');
+    if (knopf) {
+      const a = knopf.dataset.akt;
+      if (a === 'haupt') tUmschalten(t);
+      else if (a === 'reset') tReset(t);
+      else if (a === 'entfernen') { tafelEntfernen(t.id); return; }
+      nachAenderung();
+    } else if (t.zustand === 'fertig' && !e.target.closest('input')) {
+      // Klick irgendwo auf die blinkende Karte beendet den Alarm
+      tReset(t); nachAenderung();
+    }
+  });
+  gitter.addEventListener('input', e => {
+    if (!e.target.classList.contains('tname')) return;
+    const t = tafelTimer(e.target.closest('.tkarte').dataset.id);
+    if (t) { t.name = e.target.value; speichern(); }
+  });
+  gitter.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.classList.contains('tname')) e.target.blur();
+  });
+  gitter.addEventListener('change', e => {
+    const karte = e.target.closest('.tkarte'); if (!karte) return;
+    const t = tafelTimer(karte.dataset.id); if (!t || t.zustand !== 'bereit') return;
+    const minFeld = karte.querySelector('.tmin'), sekFeld = karte.querySelector('.tsek');
+    if (e.target.classList.contains('tpreset') && e.target.value) {
+      t.dauer = (+e.target.value) * 60000;
+      minFeld.value = +e.target.value; sekFeld.value = 0; e.target.value = '';
+    } else if (e.target === minFeld || e.target === sekFeld) {
+      const min = Math.max(0, Math.min(999, Math.floor(+minFeld.value || 0)));
+      const sek = Math.max(0, Math.min(59, Math.floor(+sekFeld.value || 0)));
+      minFeld.value = min; sekFeld.value = sek;
+      t.dauer = (min * 60 + sek) * 1000;
+    } else return;
+    speichern(); zeichnen();
+  });
+  window.addEventListener('resize', () => { if (st.modus === 'tafel') tafelLayout(); });
+  document.addEventListener('fullscreenchange', () => {
+    document.body.classList.toggle('vollbild', !!document.fullscreenElement);
+    zeichnen();
+    requestAnimationFrame(tafelLayout);
+  });
   $('swRechts').onclick = () => { swUmschalten(); schleifeStarten(); };
   $('swLinks').onclick = () => { st.sw.laeuft ? swRunde() : swZuruecksetzen(); };
   $('tmRechts').onclick = () => { tmUmschalten(); schleifeStarten(); };
@@ -638,14 +922,16 @@ function einrichten() {
   document.addEventListener('pointerdown', audioBereit, { once: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { zeichnen(); schleifeStarten(); } });
   // Wenn die Datei in einem zweiten Fenster geöffnet ist: Stand übernehmen
-  window.addEventListener('storage', e => { if (e.key === SPEICHER) { laden(); themeAnwenden(); tmPlanen(); zeichnen(); schleifeStarten(); } });
+  window.addEventListener('storage', e => { if (e.key === SPEICHER) { laden(); themeAnwenden(); planen(); alarmPruefen(); zeichnen(); schleifeStarten(); } });
 
   $('versionText').textContent = 'Stoppuhr ' + VERSION + ' · portabel';
   themeAnwenden();
-  // Ist der Timer abgelaufen, während die Seite zu war?
-  if (st.tm.zustand === 'laeuft' && tmRest() <= 0) { st.tm.zustand = 'fertig'; speichern(); }
-  if (st.tm.zustand === 'fertig') alarmStart();
-  tmPlanen();
+  // Sind Timer abgelaufen, während die Seite zu war?
+  alleTimer().forEach(t => { if (t.zustand === 'laeuft' && tRest(t) <= 0) t.zustand = 'fertig'; });
+  speichern();
+  const abgelaufen = alleTimer().find(t => t.zustand === 'fertig');
+  if (abgelaufen) alarmStart(abgelaufen);
+  planen();
   zeichnen();
   schleifeStarten();
 }
