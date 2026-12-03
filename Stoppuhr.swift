@@ -5,6 +5,7 @@
 // Tasten im Hauptfenster:
 //   Leertaste = Start/Stopp   L = Runde   R = Zurücksetzen   T = Stoppuhr/Timer wechseln
 //   M = Mini-Fenster ein/aus  ⌘, = Einstellungen           ⌘1 = Hauptfenster
+//   ⌘2 = Timer-Tafel (mehrere beschriftbare Timer, mit Vollbild)
 //
 // Menüleiste: Linksklick öffnet die Uhr als Popover, Rechtsklick ein Menü.
 
@@ -28,6 +29,7 @@ enum Prefs {
     static let timerDuration     = "timerDuration"     // Sekunden
     static let timerSound        = "timerSound"
     static let timerRepeatSound  = "timerRepeatSound"
+    static let board             = "boardTimers"       // Timer-Tafel (Namen und Dauern)
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -125,6 +127,8 @@ struct StoppuhrApp: App {
             CommandGroup(before: .windowList) {
                 Button("Hauptfenster") { appDelegate.showMainWindow() }
                     .keyboardShortcut("1", modifiers: .command)
+                Button("Timer-Tafel") { appDelegate.showBoard() }
+                    .keyboardShortcut("2", modifiers: .command)
                 Button("Mini-Fenster ein/aus") { appDelegate.toggleMini() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                 Button("Stoppuhr/Timer wechseln") { AppState.shared.toggleMode() }
@@ -179,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let countdown = CountdownTimer.shared
     private var mainWindow: NSWindow?
     private var settingsWindow: NSWindow?
+    private var boardWindow: NSWindow?
     private var miniPanel: FloatingPanel?
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
@@ -203,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         // Menüleisten-Anzeige bei Start/Stopp/Reset aktualisieren
-        Publishers.Merge(sw.objectWillChange, countdown.objectWillChange)
+        Publishers.Merge3(sw.objectWillChange, countdown.objectWillChange, BoardModel.shared.objectWillChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.updateStatusItem() }
@@ -322,6 +327,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: Timer-Tafel
+
+    @objc func showBoard() {
+        popover?.performClose(nil)
+        if boardWindow == nil {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 1000, height: 640),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = "Timer-Tafel"
+            window.contentViewController = NSHostingController(rootView: BoardView())
+            window.setContentSize(NSSize(width: 1000, height: 640))
+            window.minSize = NSSize(width: 480, height: 360)
+            window.collectionBehavior = [.fullScreenPrimary]
+            window.isReleasedWhenClosed = false
+            let autosaveName = "StoppuhrTimerTafel"
+            let hasSavedFrame = UserDefaults.standard.string(forKey: "NSWindow Frame \(autosaveName)") != nil
+            window.setFrameAutosaveName(autosaveName)
+            if !hasSavedFrame { window.center() }
+            boardWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        if boardWindow?.isMiniaturized == true { boardWindow?.deminiaturize(nil) }
+        boardWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func toggleBoardFullScreen() {
+        if !(boardWindow?.isVisible ?? false) { showBoard() }
+        boardWindow?.toggleFullScreen(nil)
+    }
+
     // MARK: Mini-Fenster
 
     @objc func toggleMini() {
@@ -390,18 +428,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let showTime = Prefs.bool(Prefs.showTimeInMenuBar)
+        let board = BoardModel.shared
         let timerActive = countdown.state != .idle
+        let alarm = countdown.state == .finished || board.hasFinished
         var symbol: String
         var title = ""
 
-        if timerActive {
-            // Ein laufender oder abgelaufener Timer hat Vorrang
+        if alarm {
             symbol = "timer"
-            if countdown.state == .finished {
-                title = "Zeit um!"
-            } else if showTime {
-                title = formatCountdown(countdown.remaining)
-            }
+            title = "Zeit um!"
+        } else if timerActive {
+            // Ein laufender Timer hat Vorrang
+            symbol = "timer"
+            if showTime { title = formatCountdown(countdown.remaining) }
+        } else if let next = board.nextRunning {
+            // Sonst der Tafel-Timer, der als Nächstes abläuft
+            symbol = "timer"
+            if showTime { title = formatCountdown(next.remaining) }
         } else {
             symbol = sw.isRunning ? "stopwatch.fill" : "stopwatch"
             if showTime && (sw.isRunning || sw.accumulated > 0) {
@@ -419,13 +462,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             ]
-            if countdown.state == .finished {
+            if alarm {
                 attributes[.foregroundColor] = NSColor.systemRed
             }
             button.attributedTitle = NSAttributedString(string: " " + title, attributes: attributes)
         }
 
-        let needsTicking = showTime && (sw.isRunning || countdown.state == .running)
+        let needsTicking = showTime && (sw.isRunning || countdown.state == .running || board.anyRunning)
         if needsTicking { startStatusTimer() } else { stopStatusTimer() }
     }
 
@@ -535,6 +578,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
 
         add("Hauptfenster anzeigen", #selector(showMainWindow))
+        add("Timer-Tafel (mehrere Timer)", #selector(showBoard))
         add("Mini-Fenster", #selector(toggleMini), state: AppState.shared.miniVisible)
         menu.addItem(.separator())
         add("Einstellungen …", #selector(showSettings))
@@ -706,9 +750,9 @@ final class CountdownTimer: ObservableObject {
         case .paused:
             schedule(pausedRemaining)
         case .finished:
-            TimerAlarm.stop()
             guard duration > 0 else { return }
             schedule(duration)
+            TimerAlarm.stopIfIdle()
         case .running:
             return
         }
@@ -736,7 +780,7 @@ final class CountdownTimer: ObservableObject {
         endUptime = nil
         pausedRemaining = 0
         state = .idle
-        TimerAlarm.stop()
+        TimerAlarm.stopIfIdle()
     }
 
     private func schedule(_ seconds: TimeInterval) {
@@ -763,7 +807,7 @@ final class CountdownTimer: ObservableObject {
         TimerAlarm.start()
     }
 
-    private func requestNotificationPermission() {
+    func requestNotificationPermission() {
         guard !askedForNotifications else { return }
         askedForNotifications = true
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -779,14 +823,17 @@ enum TimerAlarm {
     private static var sound: NSSound?
     private static var startedAt: Date?
 
-    static func start() {
-        TimerAlarm.stop()
-        TimerAlarm.notify()
+    /// Startet Ton und Mitteilung. Läuft schon ein Alarm (anderer Timer), wird er verlängert.
+    static func start(title: String = "Timer abgelaufen", body: String? = nil) {
+        TimerAlarm.notify(
+            title: title,
+            body: body ?? "Die eingestellte Zeit (\(formatCountdown(CountdownTimer.shared.duration))) ist um."
+        )
         TimerAlarm.play()
         NSApp.requestUserAttention(.criticalRequest)
 
-        guard Prefs.bool(Prefs.timerRepeatSound) else { return }
         startedAt = Date()
+        guard Prefs.bool(Prefs.timerRepeatSound), repeatTimer == nil else { return }
         let timer = Timer(timeInterval: 2.0, repeats: true) { _ in
             // Höchstens eine Minute lang wiederholen
             if let start = TimerAlarm.startedAt, Date().timeIntervalSince(start) > 60 {
@@ -797,6 +844,12 @@ enum TimerAlarm {
         }
         RunLoop.main.add(timer, forMode: .common)
         repeatTimer = timer
+    }
+
+    /// Beendet den Alarm nur, wenn kein Timer (einzeln oder auf der Tafel) mehr abgelaufen ist
+    static func stopIfIdle() {
+        if CountdownTimer.shared.state == .finished || BoardModel.shared.hasFinished { return }
+        TimerAlarm.stop()
     }
 
     static func stop() {
@@ -814,12 +867,12 @@ enum TimerAlarm {
         sound?.play()
     }
 
-    private static func notify() {
+    private static func notify(title: String, body: String) {
         guard !NSApp.isActive else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Timer abgelaufen"
-        content.body = "Die eingestellte Zeit (\(formatCountdown(CountdownTimer.shared.duration))) ist um."
-        let request = UNNotificationRequest(identifier: "timer-finished", content: content, trigger: nil)
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(identifier: "timer-\(UUID().uuidString)", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { _ in }
     }
 }
@@ -1163,11 +1216,20 @@ struct ContentView: View {
             }
             .frame(maxHeight: .infinity)
 
-            Button {
-                AppDelegate.shared.toggleMini()
-            } label: {
-                Label(state.miniVisible ? "Mini-Fenster ausblenden" : "Mini-Fenster (schwebend)",
-                      systemImage: "pip")
+            HStack(spacing: 18) {
+                Button {
+                    AppDelegate.shared.toggleMini()
+                } label: {
+                    Label(state.miniVisible ? "Mini ausblenden" : "Mini-Fenster", systemImage: "pip")
+                }
+                .help("Schwebendes Mini-Fenster, immer im Vordergrund (M)")
+
+                Button {
+                    AppDelegate.shared.showBoard()
+                } label: {
+                    Label("Timer-Tafel", systemImage: "square.grid.2x2")
+                }
+                .help("Mehrere beschriftbare Timer gleichzeitig, auch im Vollbild (⌘2)")
             }
             .padding(.bottom, 14)
         }
@@ -1238,6 +1300,11 @@ struct PopoverView: View {
                     Image(systemName: state.miniVisible ? "pip.fill" : "pip")
                 }
                 .help(state.miniVisible ? "Mini-Fenster ausblenden" : "Mini-Fenster anzeigen")
+
+                Button { AppDelegate.shared.showBoard() } label: {
+                    Image(systemName: "square.grid.2x2")
+                }
+                .help("Timer-Tafel (mehrere Timer)")
 
                 Spacer()
 
@@ -1448,5 +1515,450 @@ struct SettingsView: View {
             }
             .padding(.leading, 4)
         }
+    }
+}
+
+// MARK: - Timer-Tafel: Modell
+
+struct BoardTimer: Identifiable, Equatable {
+    enum State { case idle, running, paused, finished }
+
+    let id: UUID
+    var name: String
+    var duration: TimeInterval
+    var state: State = .idle
+    var endUptime: TimeInterval = 0
+    var pausedRemaining: TimeInterval = 0
+
+    var remaining: TimeInterval {
+        switch state {
+        case .idle:     return duration
+        case .running:  return max(0, endUptime - systemUptime)
+        case .paused:   return pausedRemaining
+        case .finished: return 0
+        }
+    }
+
+    /// 1 = voll, 0 = abgelaufen
+    var progress: Double {
+        guard duration > 0 else { return 0 }
+        return min(1, max(0, remaining / duration))
+    }
+}
+
+final class BoardModel: ObservableObject {
+    static let shared = BoardModel()
+    static let maxTimers = 12
+
+    @Published private(set) var timers: [BoardTimer] = []
+    private var fireTimer: Timer?
+
+    private struct Saved: Codable {
+        var id: UUID
+        var name: String
+        var duration: TimeInterval
+    }
+
+    private init() {
+        load()
+    }
+
+    var hasFinished: Bool { timers.contains { $0.state == .finished } }
+    var anyRunning: Bool { timers.contains { $0.state == .running } }
+    var anyActive: Bool { timers.contains { $0.state != .idle } }
+
+    /// Der laufende Timer, der als Nächstes abläuft
+    var nextRunning: BoardTimer? {
+        timers.filter { $0.state == .running }.min { $0.endUptime < $1.endUptime }
+    }
+
+    func timer(_ id: UUID) -> BoardTimer? { timers.first { $0.id == id } }
+    private func index(_ id: UUID) -> Int? { timers.firstIndex { $0.id == id } }
+
+    // MARK: Bearbeiten
+
+    func add() {
+        guard timers.count < BoardModel.maxTimers else { return }
+        let duration = timers.last?.duration ?? 600
+        timers.append(BoardTimer(id: UUID(), name: "Gruppe \(timers.count + 1)", duration: duration))
+        save()
+    }
+
+    func remove(_ id: UUID) {
+        timers.removeAll { $0.id == id }
+        save()
+        changed()
+    }
+
+    func setName(_ id: UUID, _ name: String) {
+        guard let i = index(id), timers[i].name != name else { return }
+        timers[i].name = name
+        save()
+    }
+
+    func setDuration(_ id: UUID, _ seconds: TimeInterval) {
+        guard let i = index(id), timers[i].state == .idle else { return }
+        timers[i].duration = max(0, min(seconds, 999 * 60 + 59))
+        save()
+    }
+
+    // MARK: Steuern
+
+    func toggle(_ id: UUID) {
+        guard let i = index(id) else { return }
+        switch timers[i].state {
+        case .running:          pause(i)
+        case .finished:         timers[i].state = .idle
+        case .idle, .paused:    start(i)
+        }
+        changed()
+    }
+
+    func reset(_ id: UUID) {
+        guard let i = index(id) else { return }
+        timers[i].state = .idle
+        timers[i].pausedRemaining = 0
+        changed()
+    }
+
+    func toggleAll() {
+        if anyRunning {
+            for i in timers.indices where timers[i].state == .running { pause(i) }
+        } else {
+            for i in timers.indices where timers[i].state == .idle || timers[i].state == .paused { start(i) }
+        }
+        changed()
+    }
+
+    func resetAll() {
+        for i in timers.indices {
+            timers[i].state = .idle
+            timers[i].pausedRemaining = 0
+        }
+        changed()
+    }
+
+    private func start(_ i: Int) {
+        let rest = timers[i].state == .paused ? timers[i].pausedRemaining : timers[i].duration
+        guard rest > 0 else { return }
+        timers[i].endUptime = systemUptime + rest
+        timers[i].state = .running
+        CountdownTimer.shared.requestNotificationPermission()
+    }
+
+    private func pause(_ i: Int) {
+        timers[i].pausedRemaining = timers[i].remaining
+        timers[i].state = .paused
+    }
+
+    private func changed() {
+        schedule()
+        TimerAlarm.stopIfIdle()
+    }
+
+    // Ein einziger Wecker für den Timer, der als Nächstes abläuft
+    private func schedule() {
+        fireTimer?.invalidate()
+        fireTimer = nil
+        guard let next = nextRunning else { return }
+        let timer = Timer(timeInterval: max(0.01, next.endUptime - systemUptime), repeats: false) { [weak self] _ in
+            self?.checkFinished()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        fireTimer = timer
+    }
+
+    private func checkFinished() {
+        let now = systemUptime
+        for i in timers.indices where timers[i].state == .running && timers[i].endUptime - now <= 0.05 {
+            timers[i].state = .finished
+            let name = timers[i].name.trimmingCharacters(in: .whitespaces)
+            TimerAlarm.start(
+                title: name.isEmpty ? "Timer abgelaufen" : "\(name): Zeit ist um",
+                body: "Die eingestellte Zeit (\(formatCountdown(timers[i].duration))) ist um."
+            )
+        }
+        schedule()
+    }
+
+    // MARK: Speichern (Namen und Dauern; laufende Timer starten nach dem Neustart wieder bei null)
+
+    private func save() {
+        let saved = timers.map { Saved(id: $0.id, name: $0.name, duration: $0.duration) }
+        if let data = try? JSONEncoder().encode(saved) {
+            UserDefaults.standard.set(data, forKey: Prefs.board)
+        }
+    }
+
+    private func load() {
+        if let data = UserDefaults.standard.data(forKey: Prefs.board),
+           let saved = try? JSONDecoder().decode([Saved].self, from: data),
+           !saved.isEmpty {
+            timers = saved.map { BoardTimer(id: $0.id, name: $0.name, duration: $0.duration) }
+        } else {
+            timers = [
+                BoardTimer(id: UUID(), name: "Gruppe 1", duration: 600),
+                BoardTimer(id: UUID(), name: "Gruppe 2", duration: 600)
+            ]
+        }
+    }
+}
+
+// MARK: - Timer-Tafel: Ansicht
+
+enum BoardLayout {
+    /// Spaltenzahl, bei der die Karten möglichst groß werden
+    static func columns(count: Int, in size: CGSize) -> Int {
+        let n = max(1, count)
+        var best = 1
+        var bestScore: CGFloat = 0
+        for c in 1...n {
+            let rows = (n + c - 1) / c
+            let w = size.width / CGFloat(c)
+            let h = size.height / CGFloat(rows)
+            let score = min(w / 1.45, h)
+            if score > bestScore + 0.5 {
+                bestScore = score
+                best = c
+            }
+        }
+        return best
+    }
+}
+
+struct BoardView: View {
+    @ObservedObject private var board = BoardModel.shared
+    private let spacing: CGFloat = 12
+
+    var body: some View {
+        VStack(spacing: 12) {
+            toolbar
+
+            GeometryReader { geo in
+                let count = board.timers.count
+                let cols = BoardLayout.columns(count: count, in: geo.size)
+                let rows = max(1, (count + cols - 1) / cols)
+
+                if count == 0 {
+                    Text("Noch keine Timer. Klicke auf „+ Timer“.")
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    VStack(spacing: spacing) {
+                        ForEach(0..<rows, id: \.self) { r in
+                            HStack(spacing: spacing) {
+                                ForEach(0..<cols, id: \.self) { c in
+                                    let i = r * cols + c
+                                    if i < count {
+                                        BoardCard(timer: board.timers[i])
+                                    } else {
+                                        Color.clear
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(minWidth: 480, idealWidth: 1000, maxWidth: .infinity,
+               minHeight: 360, idealHeight: 640, maxHeight: .infinity)
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 10) {
+            Button { board.add() } label: {
+                Label("Timer", systemImage: "plus")
+            }
+            .disabled(board.timers.count >= BoardModel.maxTimers)
+            .keyboardShortcut("n", modifiers: .command)
+            .help("Neuen Timer hinzufügen (⌘N)")
+
+            Button { board.toggleAll() } label: {
+                Label(board.anyRunning ? "Alle pausieren" : "Alle starten",
+                      systemImage: board.anyRunning ? "pause.fill" : "play.fill")
+            }
+            .disabled(board.timers.isEmpty)
+            .keyboardShortcut(.return, modifiers: .command)
+            .help("Alle Timer starten bzw. pausieren (⌘↩)")
+
+            Button { board.resetAll() } label: {
+                Label("Alle zurücksetzen", systemImage: "arrow.counterclockwise")
+            }
+            .disabled(!board.anyActive)
+
+            Button { AppDelegate.shared.toggleBoardFullScreen() } label: {
+                Label("Vollbild", systemImage: "arrow.up.left.and.arrow.down.right")
+            }
+            .keyboardShortcut("f", modifiers: [.command, .control])
+            .help("Vollbild ein/aus (⌃⌘F)")
+        }
+        .controlSize(.large)
+    }
+}
+
+struct PillButtonStyle: ButtonStyle {
+    let color: Color
+    let size: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: size, weight: .semibold))
+            .lineLimit(1)
+            .foregroundColor(color)
+            .padding(.horizontal, size * 1.2)
+            .padding(.vertical, size * 0.45)
+            .background(Capsule().fill(color.opacity(configuration.isPressed ? 0.32 : 0.18)))
+            .contentShape(Capsule())
+    }
+}
+
+struct BoardCard: View {
+    let timer: BoardTimer
+    @ObservedObject private var board = BoardModel.shared
+
+    private var current: BoardTimer { board.timer(timer.id) ?? timer }
+
+    private var nameBinding: Binding<String> {
+        Binding(get: { current.name }, set: { board.setName(timer.id, $0) })
+    }
+    private var minutesBinding: Binding<Int> {
+        Binding(get: { Int(current.duration) / 60 },
+                set: { board.setDuration(timer.id, TimeInterval(max(0, $0) * 60 + Int(current.duration) % 60)) })
+    }
+    private var secondsBinding: Binding<Int> {
+        Binding(get: { Int(current.duration) % 60 },
+                set: { board.setDuration(timer.id, TimeInterval((Int(current.duration) / 60) * 60 + max(0, min(59, $0)))) })
+    }
+
+    private var mainTitle: String {
+        switch timer.state {
+        case .idle:     return "Start"
+        case .running:  return "Pause"
+        case .paused:   return "Weiter"
+        case .finished: return "OK"
+        }
+    }
+    private var mainColor: Color {
+        switch timer.state {
+        case .idle, .paused: return .green
+        case .running:       return .orange
+        case .finished:      return .red
+        }
+    }
+    private var borderColor: Color {
+        switch timer.state {
+        case .idle:     return .clear
+        case .running:  return Color.orange.opacity(0.55)
+        case .paused:   return Color.gray.opacity(0.45)
+        case .finished: return .red
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let timeSize = max(20, min(w * 0.22, h * 0.32))
+            let labelSize = max(13, min(w * 0.065, h * 0.1))
+            let small = max(11, min(w * 0.032, h * 0.055))
+
+            VStack(spacing: h * 0.035) {
+                TextField("Beschriftung …", text: nameBinding)
+                    .textFieldStyle(.plain)
+                    .multilineTextAlignment(.center)
+                    .font(.system(size: labelSize, weight: .bold))
+                    .padding(.horizontal, w * 0.08)
+
+                TimelineView(.animation(minimumInterval: 0.1,
+                                        paused: timer.state != .running && timer.state != .finished)) { context in
+                    let blinkOff = timer.state == .finished
+                        && Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                    VStack(spacing: h * 0.035) {
+                        Text(formatCountdown(timer.remaining))
+                            .font(.system(size: timeSize, weight: .light, design: .rounded).monospacedDigit())
+                            .foregroundColor(timer.state == .finished ? .red : .primary)
+                            .opacity(blinkOff ? 0.35 : 1)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.secondary.opacity(0.18))
+                            Capsule().fill(Color.orange)
+                                .frame(width: w * 0.78 * timer.progress)
+                        }
+                        .frame(width: w * 0.78, height: max(4, h * 0.016))
+                    }
+                }
+
+                if timer.state == .idle {
+                    HStack(spacing: 6) {
+                        TextField("", value: minutesBinding, format: .number)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: small * 4)
+                        Text("Min.")
+                        TextField("", value: secondsBinding, format: .number)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: small * 3.2)
+                        Text("Sek.")
+                        Menu("Schnellwahl") {
+                            ForEach(CountdownTimer.presetMinutes, id: \.self) { m in
+                                Button("\(m) Min.") { board.setDuration(timer.id, TimeInterval(m * 60)) }
+                            }
+                        }
+                        .fixedSize()
+                    }
+                    .font(.system(size: small))
+                    .foregroundColor(.secondary)
+                }
+
+                HStack(spacing: 10) {
+                    Button(mainTitle) { board.toggle(timer.id) }
+                        .buttonStyle(PillButtonStyle(color: mainColor, size: small * 1.15))
+                        .disabled(timer.state == .idle && timer.duration == 0)
+                    Button("Zurücksetzen") { board.reset(timer.id) }
+                        .buttonStyle(PillButtonStyle(color: .gray, size: small * 1.15))
+                        .disabled(timer.state == .idle)
+                        .opacity(timer.state == .idle ? 0.45 : 1)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, h * 0.04)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(timer.state == .finished ? Color.red.opacity(0.08) : Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(borderColor, lineWidth: 3)
+        )
+        .overlay(alignment: .topTrailing) {
+            Button { confirmRemove() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.secondary)
+                    .padding(10)
+            }
+            .buttonStyle(.plain)
+            .help("Timer entfernen")
+        }
+        .simultaneousGesture(TapGesture().onEnded {
+            // Klick irgendwo auf die blinkende Karte beendet den Alarm
+            if timer.state == .finished { board.reset(timer.id) }
+        })
+    }
+
+    private func confirmRemove() {
+        if timer.state == .running {
+            let alert = NSAlert()
+            let name = timer.name.isEmpty ? "Timer" : timer.name
+            alert.messageText = "„\(name)“ läuft noch."
+            alert.informativeText = "Soll der Timer trotzdem entfernt werden?"
+            alert.addButton(withTitle: "Entfernen")
+            alert.addButton(withTitle: "Abbrechen")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        board.remove(timer.id)
     }
 }

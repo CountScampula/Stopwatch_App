@@ -64,6 +64,8 @@ Changes to `web/` are uploaded to the latest release automatically by `.github/w
 | M     | Show / hide mini window      |
 | ⌘,    | Settings                     |
 | ⌘1    | Main window                  |
+| ⌘2    | Timer board (multiple timers) |
+| ⌘N / ⌘↩ / ⌃⌘F | Timer board: new timer / start or pause all / full screen |
 | ⌘Q    | Quit                         |
 
 ## Build from source
