@@ -54,12 +54,16 @@ jobs:
           .venv/bin/pip install --quiet cryptography
           .venv/bin/python scripts/make_appcast.py "$VERSION" "$TAG" Stoppuhr.dmg notes.md appcast.xml
 
+      - name: Portable Version packen
+        if: env.SKIP != '1'
+        run: ./scripts/package_web.sh
+
       - name: GitHub-Release anlegen
         if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" Stoppuhr.dmg appcast.xml \
+          gh release create "$TAG" Stoppuhr.dmg appcast.xml web/Stoppuhr.html Stoppuhr-portabel.zip \
             --target "$GITHUB_SHA" \
             --title "Stoppuhr $VERSION" \
             --notes-file notes.md

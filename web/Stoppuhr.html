@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Stoppuhr</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<!--
+  Stoppuhr – portable Version (eine einzige HTML-Datei, läuft offline)
+  Stoppuhr mit Runden, Timer mit Alarm, schwebendes Mini-Fenster (Chrome/Edge),
+  Hell/Dunkel/System. Einstellungen und Stand werden im Browser gespeichert.
+  Projekt: https://github.com/CountScampula/Stopwatch_App
+-->
+<style id="stil">
+:root{
+  --bg:#f4f5f8; --panel:#ffffff; --ink:#1c2230; --muted:#6b7385; --line:#dfe3ea;
+  --soft:#eef1f6; --accent:#ff6a2b; --green:#1f9d55; --red:#d93838; --gray:#7b8494;
+  --ring:#ff7a2f; --shadow:0 10px 30px rgba(20,28,45,.08);
+}
+html[data-theme="dark"]{
+  --bg:#12161f; --panel:#1b212d; --ink:#e9edf4; --muted:#9aa3b5; --line:#2c3443;
+  --soft:#242c3a; --accent:#ff8a4c; --green:#3ccf7d; --red:#ff6161; --gray:#a3acbd;
+  --ring:#ff8a4c; --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",-apple-system,"Helvetica Neue",sans-serif;
+  display:flex;flex-direction:column;align-items:center;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.4}
+button:focus:not(:focus-visible){outline:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{width:100%;max-width:420px;flex:1;display:flex;flex-direction:column;padding:14px 16px 16px;gap:14px}
+
+/* Kopfzeile */
+.kopf{display:flex;align-items:center;gap:8px}
+.segment{flex:1;display:flex;background:var(--soft);border-radius:10px;padding:3px}
+.segment button{flex:1;border:0;background:transparent;border-radius:8px;padding:6px 0;font-weight:600;color:var(--muted)}
+.segment button.aktiv{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.icon{border:0;background:var(--soft);border-radius:10px;width:36px;height:36px;display:grid;place-items:center;color:var(--ink)}
+.icon:hover{filter:brightness(.96)}
+.icon svg{width:18px;height:18px}
+
+/* Anzeige */
+.karte{background:var(--panel);border-radius:18px;box-shadow:var(--shadow);padding:20px 16px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.zeit{font-variant-numeric:tabular-nums;font-weight:300;letter-spacing:-.5px;font-size:58px;line-height:1.05;white-space:nowrap}
+.zeit.klein{font-size:44px}
+.zeit.alarm{color:var(--red);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.3}}
+.knoepfe{display:flex;gap:44px;justify-content:center}
+.rund{width:88px;height:88px;border-radius:50%;border:0;font-weight:600;font-size:14px;transition:filter .1s}
+.rund:active:not(:disabled){filter:brightness(.9)}
+.rund.gruen{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.rund.rot{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.rund.grau{background:color-mix(in srgb,var(--gray) 20%,transparent);color:var(--gray)}
+.rund.orange{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+
+/* Runden */
+.runden{background:var(--panel);border-radius:14px;box-shadow:var(--shadow);overflow:auto;flex:1;min-height:80px}
+.runden:empty::before{content:attr(data-leer);display:block;text-align:center;color:var(--muted);font-size:13px;padding:22px 10px}
+.runde{display:flex;justify-content:space-between;padding:9px 16px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.runde:last-child{border-bottom:0}
+.runde.schnell{color:var(--green)} .runde.langsam{color:var(--red)}
+.runde span:last-child{color:inherit}
+
+/* Timer */
+.dauer{display:flex;gap:6px;align-items:center;justify-content:center}
+.dauer label{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:13px}
+.dauer select{font:inherit;font-size:16px;font-variant-numeric:tabular-nums;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+.presets button{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 0;font-size:13px}
+.presets button:hover{border-color:var(--accent)}
+.ring{position:relative;width:230px;height:230px}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .mitte{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ring .von{color:var(--muted);font-size:13px}
+.ring .von.alarm{color:var(--red);font-weight:600}
+
+/* Fußzeile */
+.fuss{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;gap:8px}
+.fuss button{border:0;background:none;color:var(--muted);text-decoration:underline;padding:0;font-size:12px}
+.hinweis{font-size:12px;color:var(--muted);text-align:center}
+
+/* Dialog */
+dialog{border:0;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);width:min(440px,94vw)}
+dialog::backdrop{background:rgba(10,14,22,.45)}
+.dlg{padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.dlg h2{margin:0;font-size:18px}
+.dlg h3{margin:0 0 6px;font-size:14px}
+.dlg .zeile{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+.dlg select{font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.dlg .ende{display:flex;justify-content:flex-end}
+.btn{border:0;border-radius:9px;padding:7px 16px;background:var(--accent);color:#fff;font-weight:600}
+.btn.zweit{background:var(--soft);color:var(--ink)}
+.klein{font-size:12px;color:var(--muted)}
+
+/* Mini-Fenster (Bild-im-Bild) */
+body.mini{flex-direction:row;justify-content:center;align-items:center;background:var(--panel);padding:0 12px}
+.miniLeiste{display:flex;align-items:center;gap:10px;width:100%}
+.miniLeiste .zeit{font-size:30px;font-weight:500;flex:1}
+.miniLeiste button{border:0;background:var(--soft);border-radius:9px;width:36px;height:36px;display:grid;place-items:center}
+.miniLeiste button svg{width:17px;height:17px}
+.miniLeiste .modus{background:none;color:var(--muted);width:26px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="kopf">
+    <div class="segment" role="tablist">
+      <button id="tabStoppuhr" role="tab">Stoppuhr</button>
+      <button id="tabTimer" role="tab">Timer</button>
+    </div>
+    <button class="icon" id="btnMini" title="Mini-Fenster (immer im Vordergrund) – Taste M">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/></svg>
+    </button>
+    <button class="icon" id="btnEinst" title="Einstellungen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
+
+  <!-- Stoppuhr -->
+  <section id="seiteStoppuhr" style="display:contents">
+    <div class="karte">
+      <div class="zeit" id="swZeit">00:00,00</div>
+      <div class="knoepfe">
+        <button class="rund grau" id="swLinks">Zurücksetzen</button>
+        <button class="rund gruen" id="swRechts">Start</button>
+      </div>
+    </div>
+    <div class="runden" id="swRunden" data-leer="Noch keine Runden"></div>
+  </section>
+
+  <!-- Timer -->
+  <section id="seiteTimer" style="display:contents">
+    <div class="karte" id="tmKarte">
+      <div id="tmEingabe" style="display:contents">
+        <div class="zeit" id="tmVorschau">05:00</div>
+        <div class="dauer">
+          <label><select id="tmH"></select>Std.</label>
+          <label><select id="tmM"></select>Min.</label>
+          <label><select id="tmS"></select>Sek.</label>
+        </div>
+        <div class="presets" id="tmPresets"></div>
+      </div>
+      <div class="ring" id="tmRing">
+        <svg viewBox="0 0 230 230">
+          <circle cx="115" cy="115" r="104" fill="none" stroke="var(--soft)" stroke-width="11"/>
+          <circle id="tmBogen" cx="115" cy="115" r="104" fill="none" stroke="var(--ring)" stroke-width="11" stroke-linecap="round"/>
+        </svg>
+        <div class="mitte">
+          <div class="zeit klein" id="tmZeit">05:00</div>
+          <div class="von" id="tmVon">von 05:00</div>
+        </div>
+      </div>
+      <div class="knoepfe">
+        <button class="rund grau" id="tmLinks">Abbrechen</button>
+        <button class="rund gruen" id="tmRechts">Start</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="hinweis" id="tastenHinweis">Leertaste: Start/Stopp · L: Runde · R: Zurücksetzen · T: Timer · M: Mini-Fenster</div>
+  <div class="fuss"><span id="versionText"></span><button id="btnHilfe">Hilfe</button></div>
+</div>
+
+<!-- Einstellungen -->
+<dialog id="dlgEinst">
+  <div class="dlg">
+    <h2>Einstellungen</h2>
+    <div>
+      <h3>Erscheinungsbild</h3>
+      <div class="segment" id="segTheme">
+        <button data-wert="system">System</button><button data-wert="light">Hell</button><button data-wert="dark">Dunkel</button>
+      </div>
+    </div>
+    <div>
+      <h3>Anzeige</h3>
+      <label class="zeile"><input type="checkbox" id="optHundertstel"> Hundertstelsekunden anzeigen (Stoppuhr)</label>
+      <label class="zeile"><input type="checkbox" id="optTitel"> Laufende Zeit im Fenstertitel anzeigen</label>
+    </div>
+    <div>
+      <h3>Timer</h3>
+      <div class="zeile">Ton
+        <select id="optTon"></select>
+        <button class="btn zweit" id="btnProbe" type="button">▶ Anhören</button>
+      </div>
+      <label class="zeile"><input type="checkbox" id="optWiederholen"> Ton wiederholen, bis der Alarm beendet wird (max. 1 Minute)</label>
+      <div class="zeile"><button class="btn zweit" id="btnMitteilung" type="button">Mitteilungen erlauben</button><span class="klein" id="mitteilungStatus"></span></div>
+    </div>
+    <div class="ende"><button class="btn" id="btnSchliessen">Fertig</button></div>
+  </div>
+</dialog>
+
+<!-- Hilfe -->
+<dialog id="dlgHilfe">
+  <div class="dlg">
+    <h2>Stoppuhr – Hilfe</h2>
+    <div style="font-size:14px">
+      <p style="margin-top:0"><b>Tasten:</b> Leertaste = Start/Stopp · L = Runde · R = Zurücksetzen bzw. Timer abbrechen · T = Stoppuhr/Timer wechseln · M = Mini-Fenster</p>
+      <p><b>Mini-Fenster:</b> Ein kleines Fenster, das immer über allen anderen Programmen bleibt. Es funktioniert in Microsoft Edge und Google Chrome (nicht in Firefox und Safari).</p>
+      <p><b>Timer im Hintergrund:</b> Der Alarm kommt auch, wenn das Fenster im Hintergrund liegt. Damit du ihn auch bei anderen Programmen bemerkst, erlaube in den Einstellungen die Mitteilungen.</p>
+      <p><b>Speicherung:</b> Einstellungen, laufende Stoppuhr und Timer werden in diesem Browser gespeichert. Wird die Seite neu geladen, läuft alles weiter.</p>
+      <p class="klein" style="margin-bottom:0">Projekt und Mac-App: github.com/CountScampula/Stopwatch_App</p>
+    </div>
+    <div class="ende"><button class="btn" id="btnHilfeZu">Schließen</button></div>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+const VERSION = '1.0';
+const SPEICHER = 'stoppuhr-portabel-v1';
+const PRESETS = [1, 3, 5, 10, 15, 20, 30, 45];
+const TOENE = { glocke: 'Glocke', piep: 'Piepton', gong: 'Gong', digital: 'Digitalwecker', sanft: 'Sanft' };
+
+/* ================= Zustand ================= */
+const st = {
+  modus: 'stoppuhr',
+  einst: { theme: 'system', hundertstel: true, titel: true, ton: 'glocke', wiederholen: true },
+  sw: { laeuft: false, startAt: 0, akku: 0, runden: [], letzteRunde: 0 },
+  tm: { zustand: 'bereit', dauer: 5 * 60000, endeAt: 0, restPause: 0 }
+};
+
+function laden() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SPEICHER) || 'null');
+    if (!d) return;
+    if (d.modus) st.modus = d.modus;
+    Object.assign(st.einst, d.einst || {});
+    Object.assign(st.sw, d.sw || {});
+    Object.assign(st.tm, d.tm || {});
+  } catch (e) {}
+}
+function speichern() {
+  try { localStorage.setItem(SPEICHER, JSON.stringify(st)); } catch (e) {}
+}
+
+/* ================= Zeit ================= */
+const jetzt = () => Date.now();
+const pad = n => String(n).padStart(2, '0');
+
+function swVergangen() { return st.sw.akku + (st.sw.laeuft ? jetzt() - st.sw.startAt : 0); }
+
+function formatStoppuhr(ms, hundertstel = st.einst.hundertstel) {
+  const cs = Math.floor(Math.max(0, ms) / 10);
+  const h = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = Math.floor(cs / 100) % 60, c = cs % 100;
+  const basis = (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
+  return hundertstel ? basis + ',' + pad(c) : basis;
+}
+function formatCountdown(ms) {
+  const t = Math.ceil(Math.max(0, ms) / 1000);
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  return (h > 0 ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
+}
+
+function tmRest() {
+  switch (st.tm.zustand) {
+    case 'laeuft':  return Math.max(0, st.tm.endeAt - jetzt());
+    case 'pause':   return st.tm.restPause;
+    case 'fertig':  return 0;
+    default:        return st.tm.dauer;
+  }
+}
+
+/* ================= Stoppuhr ================= */
+function swUmschalten() {
+  if (st.sw.laeuft) { st.sw.akku += jetzt() - st.sw.startAt; st.sw.laeuft = false; }
+  else { st.sw.startAt = jetzt(); st.sw.laeuft = true; }
+  audioBereit(); speichern(); zeichnen();
+}
+function swRunde() {
+  if (!st.sw.laeuft) return;
+  const gesamt = swVergangen();
+  st.sw.runden.unshift({ nr: st.sw.runden.length + 1, dauer: gesamt - st.sw.letzteRunde });
+  st.sw.letzteRunde = gesamt;
+  speichern(); zeichnen();
+}
+function swZuruecksetzen() {
+  if (st.sw.laeuft) return;
+  st.sw.akku = 0; st.sw.runden = []; st.sw.letzteRunde = 0;
+  speichern(); zeichnen();
+}
+
+/* ================= Timer ================= */
+let alarmTimeout = null;
+
+function tmPlanen() {
+  clearTimeout(alarmTimeout);
+  if (st.tm.zustand === 'laeuft') {
+    alarmTimeout = setTimeout(tmPruefen, Math.max(0, st.tm.endeAt - jetzt()) + 20);
+  }
+}
+function tmPruefen() {
+  if (st.tm.zustand === 'laeuft' && st.tm.endeAt - jetzt() <= 0) tmFertig();
+  else tmPlanen();
+}
+function tmStart() {
+  if (st.tm.zustand === 'pause') st.tm.endeAt = jetzt() + st.tm.restPause;
+  else { if (st.tm.dauer <= 0) return; st.tm.endeAt = jetzt() + st.tm.dauer; }
+  st.tm.zustand = 'laeuft';
+  audioBereit(); tmPlanen(); speichern(); zeichnen();
+}
+function tmPause() {
+  if (st.tm.zustand !== 'laeuft') return;
+  st.tm.restPause = Math.max(0, st.tm.endeAt - jetzt());
+  st.tm.zustand = 'pause';
+  tmPlanen(); speichern(); zeichnen();
+}
+function tmAbbrechen() {
+  st.tm.zustand = 'bereit'; st.tm.restPause = 0;
+  alarmStopp(); tmPlanen(); speichern(); zeichnen();
+}
+function tmUmschalten() {
+  if (st.tm.zustand === 'laeuft') tmPause();
+  else if (st.tm.zustand === 'fertig') tmAbbrechen();
+  else tmStart();
+}
+function tmFertig() {
+  st.tm.zustand = 'fertig';
+  speichern(); zeichnen(); alarmStart();
+}
+function tmDauerSetzen(ms) {
+  if (st.tm.zustand !== 'bereit') return;
+  st.tm.dauer = Math.max(0, ms);
+  speichern(); zeichnen();
+}
+
+/* ================= Töne (WebAudio, keine Dateien nötig) ================= */
+let audio = null;
+function audioBereit() {
+  try {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+  } catch (e) {}
+}
+function ton(freq, start, dauer, typ = 'sine', lautst = 0.35) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = typ; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(lautst, start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dauer);
+  o.connect(g).connect(audio.destination);
+  o.start(start); o.stop(start + dauer + 0.05);
+}
+function tonSpielen(name = st.einst.ton) {
+  audioBereit();
+  if (!audio) return;
+  const t = audio.currentTime + 0.02;
+  switch (name) {
+    case 'piep':
+      for (let i = 0; i < 3; i++) ton(1000, t + i * 0.22, 0.14, 'square', 0.18);
+      break;
+    case 'gong':
+      ton(196, t, 2.2, 'sine', 0.45); ton(294, t, 1.8, 'sine', 0.2); ton(392, t, 1.2, 'sine', 0.12);
+      break;
+    case 'digital':
+      for (let i = 0; i < 4; i++) ton(i % 2 ? 900 : 1200, t + i * 0.12, 0.1, 'triangle', 0.3);
+      for (let i = 0; i < 4; i++) ton(i % 2 ? 900 : 1200, t + 0.6 + i * 0.12, 0.1, 'triangle', 0.3);
+      break;
+    case 'sanft':
+      ton(523, t, 0.9, 'sine', 0.25); ton(659, t + 0.25, 0.9, 'sine', 0.25); ton(784, t + 0.5, 1.2, 'sine', 0.25);
+      break;
+    default: // glocke
+      ton(880, t, 1.4, 'sine', 0.4); ton(1760, t, 0.8, 'sine', 0.12); ton(1320, t + 0.02, 1.0, 'sine', 0.08);
+  }
+}
+
+let alarmIntervall = null, alarmBeginn = 0, titelIntervall = null;
+function alarmStart() {
+  alarmStopp();
+  tonSpielen();
+  mitteilung();
+  alarmBeginn = jetzt();
+  if (st.einst.wiederholen) {
+    alarmIntervall = setInterval(() => {
+      if (jetzt() - alarmBeginn > 60000) { alarmStopp(false); return; }
+      tonSpielen();
+    }, 2500);
+  }
+  // Fenstertitel blinkt, damit man den Alarm auch in der Taskleiste sieht
+  let an = false;
+  titelIntervall = setInterval(() => { an = !an; document.title = an ? '⏰ Zeit ist um!' : 'Stoppuhr'; }, 800);
+}
+function alarmStopp(titelAuch = true) {
+  clearInterval(alarmIntervall); alarmIntervall = null;
+  if (titelAuch) { clearInterval(titelIntervall); titelIntervall = null; }
+}
+function mitteilung() {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (document.visibilityState === 'visible' && document.hasFocus()) return;
+    const n = new Notification('Timer abgelaufen', { body: 'Die eingestellte Zeit (' + formatCountdown(st.tm.dauer) + ') ist um.', tag: 'stoppuhr-timer', requireInteraction: true });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch (e) {}
+}
+
+/* ================= Darstellung ================= */
+const $ = id => document.getElementById(id);
+const systemDunkel = matchMedia('(prefers-color-scheme: dark)');
+function themeAnwenden() {
+  const dunkel = st.einst.theme === 'dark' || (st.einst.theme === 'system' && systemDunkel.matches);
+  document.documentElement.dataset.theme = dunkel ? 'dark' : 'light';
+  if (pipFenster) pipFenster.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
+}
+systemDunkel.addEventListener('change', themeAnwenden);
+
+function knopf(el, text, farbe, aus = false) {
+  if (el.textContent !== text) el.textContent = text;
+  const klasse = 'rund ' + farbe;
+  if (el.className !== klasse) el.className = klasse;
+  el.disabled = aus;
+}
+
+function zeichnen() {
+  // Modus
+  const istSw = st.modus === 'stoppuhr';
+  $('tabStoppuhr').classList.toggle('aktiv', istSw);
+  $('tabTimer').classList.toggle('aktiv', !istSw);
+  $('seiteStoppuhr').style.display = istSw ? 'contents' : 'none';
+  $('seiteTimer').style.display = istSw ? 'none' : 'contents';
+
+  // Stoppuhr
+  $('swZeit').textContent = formatStoppuhr(swVergangen());
+  knopf($('swRechts'), st.sw.laeuft ? 'Stopp' : 'Start', st.sw.laeuft ? 'rot' : 'gruen');
+  knopf($('swLinks'), st.sw.laeuft ? 'Runde' : 'Zurücksetzen', 'grau', !st.sw.laeuft && swVergangen() === 0);
+  rundenZeichnen();
+
+  // Timer
+  const z = st.tm.zustand, rest = tmRest();
+  const bereit = z === 'bereit';
+  $('tmEingabe').style.display = bereit ? 'contents' : 'none';
+  $('tmRing').style.display = bereit ? 'none' : 'block';
+  $('tmVorschau').textContent = formatCountdown(st.tm.dauer);
+  $('tmZeit').textContent = formatCountdown(rest);
+  $('tmZeit').classList.toggle('alarm', z === 'fertig');
+  $('tmVon').textContent = z === 'fertig' ? 'Zeit ist um!' : 'von ' + formatCountdown(st.tm.dauer);
+  $('tmVon').classList.toggle('alarm', z === 'fertig');
+  const umfang = 2 * Math.PI * 104, anteil = st.tm.dauer > 0 ? rest / st.tm.dauer : 0;
+  $('tmBogen').setAttribute('stroke-dasharray', umfang);
+  $('tmBogen').setAttribute('stroke-dashoffset', umfang * (1 - Math.min(1, Math.max(0, anteil))));
+  const [txt, farbe] = { bereit: ['Start', 'gruen'], laeuft: ['Pause', 'orange'], pause: ['Weiter', 'gruen'], fertig: ['OK', 'rot'] }[z];
+  knopf($('tmRechts'), txt, farbe, bereit && st.tm.dauer === 0);
+  knopf($('tmLinks'), 'Abbrechen', 'grau', bereit);
+  if (bereit) {
+    const sek = Math.round(st.tm.dauer / 1000);
+    $('tmH').value = Math.floor(sek / 3600); $('tmM').value = Math.floor(sek / 60) % 60; $('tmS').value = sek % 60;
+  }
+
+  // Fenstertitel
+  if (!titelIntervall) {
+    let titel = 'Stoppuhr';
+    if (st.einst.titel) {
+      if (z === 'laeuft' || z === 'pause') titel = '⏱ ' + formatCountdown(rest) + (z === 'pause' ? ' (Pause)' : '') + ' – Timer';
+      else if (st.sw.laeuft) titel = '⏱ ' + formatStoppuhr(swVergangen(), false) + ' – Stoppuhr';
+    }
+    if (document.title !== titel) document.title = titel;
+  }
+
+  miniZeichnen();
+}
+
+let rundenSchluessel = '';
+function rundenZeichnen() {
+  const r = st.sw.runden;
+  const schluessel = r.length + '|' + st.einst.hundertstel + '|' + (r[0] ? r[0].dauer : '');
+  if (schluessel === rundenSchluessel) return;
+  rundenSchluessel = schluessel;
+  let min = Infinity, max = -Infinity;
+  if (r.length >= 2) r.forEach(x => { min = Math.min(min, x.dauer); max = Math.max(max, x.dauer); });
+  $('swRunden').innerHTML = r.map(x => {
+    const k = r.length >= 2 ? (x.dauer === min ? ' schnell' : x.dauer === max ? ' langsam' : '') : '';
+    return `<div class="runde${k}"><span>Runde ${x.nr}</span><span>${formatStoppuhr(x.dauer)}</span></div>`;
+  }).join('');
+}
+
+/* Animationsschleife: läuft nur, solange etwas tickt */
+let schleife = null;
+function tick() {
+  zeichnen();
+  if (st.tm.zustand === 'laeuft' && tmRest() <= 0) tmFertig();
+  schleife = (st.sw.laeuft || st.tm.zustand === 'laeuft') ? requestAnimationFrame(tick) : null;
+}
+function schleifeStarten() {
+  if (!schleife && (st.sw.laeuft || st.tm.zustand === 'laeuft')) schleife = requestAnimationFrame(tick);
+  pipSchleifeStarten();
+}
+/* Eigene Schleife im Mini-Fenster: läuft flüssig, auch wenn das Hauptfenster minimiert ist */
+let pipSchleifeAktiv = false;
+function pipTick() {
+  if (!pipFenster) { pipSchleifeAktiv = false; return; }
+  miniZeichnen();
+  if (st.tm.zustand === 'laeuft' && tmRest() <= 0) tmFertig();
+  if (st.sw.laeuft || st.tm.zustand === 'laeuft') pipFenster.requestAnimationFrame(pipTick);
+  else { pipSchleifeAktiv = false; miniZeichnen(); }
+}
+function pipSchleifeStarten() {
+  if (pipFenster && !pipSchleifeAktiv && (st.sw.laeuft || st.tm.zustand === 'laeuft')) {
+    pipSchleifeAktiv = true; pipFenster.requestAnimationFrame(pipTick);
+  }
+}
+// Im Hintergrund (keine Animation) Titel und Mini-Fenster trotzdem jede Sekunde aktualisieren
+setInterval(() => { if (document.hidden || pipFenster) zeichnen(); }, 1000);
+
+/* ================= Mini-Fenster (Document Picture-in-Picture) ================= */
+let pipFenster = null;
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
+  flagge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  zurueck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+  stoppuhr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4M12 2v3"/></svg>',
+  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2h12M6 22h12M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/></svg>'
+};
+
+async function miniUmschalten() {
+  if (pipFenster) { pipFenster.close(); return; }
+  if (!('documentPictureInPicture' in window)) {
+    alert('Das Mini-Fenster funktioniert nur in Microsoft Edge und Google Chrome (ab 2023).\n\nÖffne die Stoppuhr dort, z. B. mit der Startdatei „Stoppuhr starten.cmd“.');
+    return;
+  }
+  try {
+    pipFenster = await documentPictureInPicture.requestWindow({ width: 330, height: 74 });
+  } catch (e) { pipFenster = null; return; }
+  const d = pipFenster.document;
+  d.documentElement.dataset.theme = document.documentElement.dataset.theme;
+  const stil = d.createElement('style'); stil.textContent = $('stil').textContent; d.head.appendChild(stil);
+  d.title = 'Stoppuhr';
+  d.body.className = 'mini';
+  d.body.innerHTML = `<div class="miniLeiste">
+      <button class="modus" id="mModus" title="Stoppuhr/Timer wechseln"></button>
+      <div class="zeit" id="mZeit"></div>
+      <button id="mHaupt"></button>
+      <button id="mNeben"></button>
+    </div>`;
+  d.getElementById('mModus').onclick = () => { modusWechseln(); schleifeStarten(); };
+  d.getElementById('mHaupt').onclick = () => { audioBereit(); st.modus === 'stoppuhr' ? swUmschalten() : tmUmschalten(); schleifeStarten(); };
+  d.getElementById('mNeben').onclick = () => {
+    if (st.modus === 'stoppuhr') st.sw.laeuft ? swRunde() : swZuruecksetzen();
+    else tmAbbrechen();
+  };
+  pipFenster.addEventListener('keydown', tastendruck);
+  pipFenster.addEventListener('pagehide', () => { pipFenster = null; pipSchleifeAktiv = false; zeichnen(); });
+  miniZeichnen();
+  pipSchleifeStarten();
+}
+
+function miniZeichnen() {
+  if (!pipFenster) return;
+  const d = pipFenster.document, g = id => d.getElementById(id);
+  if (!g('mZeit')) return;
+  const sw = st.modus === 'stoppuhr', z = st.tm.zustand;
+  g('mModus').innerHTML = sw ? ICON.stoppuhr : ICON.timer;
+  const zeit = g('mZeit');
+  zeit.textContent = sw ? formatStoppuhr(swVergangen()) : formatCountdown(tmRest());
+  zeit.classList.toggle('alarm', !sw && z === 'fertig');
+  const haupt = g('mHaupt'), neben = g('mNeben');
+  if (sw) {
+    haupt.innerHTML = st.sw.laeuft ? ICON.pause : ICON.play;
+    haupt.style.color = st.sw.laeuft ? 'var(--red)' : 'var(--green)';
+    haupt.title = st.sw.laeuft ? 'Stopp' : 'Start';
+    neben.innerHTML = st.sw.laeuft ? ICON.flagge : ICON.zurueck;
+    neben.title = st.sw.laeuft ? 'Runde' : 'Zurücksetzen';
+    neben.disabled = !st.sw.laeuft && swVergangen() === 0;
+  } else {
+    haupt.innerHTML = z === 'laeuft' ? ICON.pause : z === 'fertig' ? ICON.ok : ICON.play;
+    haupt.style.color = z === 'laeuft' ? 'var(--accent)' : z === 'fertig' ? 'var(--red)' : 'var(--green)';
+    haupt.title = z === 'laeuft' ? 'Pause' : z === 'fertig' ? 'Alarm beenden' : 'Start';
+    haupt.disabled = z === 'bereit' && st.tm.dauer === 0;
+    neben.innerHTML = ICON.zurueck;
+    neben.title = 'Abbrechen';
+    neben.disabled = z === 'bereit';
+  }
+}
+
+/* ================= Bedienung ================= */
+function modusWechseln(m) {
+  st.modus = m || (st.modus === 'stoppuhr' ? 'timer' : 'stoppuhr');
+  speichern(); zeichnen();
+}
+
+function tastendruck(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('dlgEinst').open || $('dlgHilfe').open) return;
+  const t = e.target && e.target.tagName;
+  if (t === 'SELECT' || t === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (e.key === ' ') { e.preventDefault(); st.modus === 'stoppuhr' ? swUmschalten() : tmUmschalten(); }
+  else if (k === 'l') { if (st.modus === 'stoppuhr') swRunde(); }
+  else if (k === 'r') { st.modus === 'stoppuhr' ? swZuruecksetzen() : tmAbbrechen(); }
+  else if (k === 't') modusWechseln();
+  else if (k === 'm') miniUmschalten();
+  else return;
+  schleifeStarten();
+}
+
+function einrichten() {
+  laden();
+
+  // Auswahllisten für die Timer-Dauer
+  const fuellen = (el, max) => { for (let i = 0; i < max; i++) el.add(new Option(pad(i), i)); };
+  fuellen($('tmH'), 24); fuellen($('tmM'), 60); fuellen($('tmS'), 60);
+  const ausListen = () => tmDauerSetzen(((+$('tmH').value) * 3600 + (+$('tmM').value) * 60 + (+$('tmS').value)) * 1000);
+  ['tmH', 'tmM', 'tmS'].forEach(id => $(id).addEventListener('change', ausListen));
+  $('tmPresets').innerHTML = PRESETS.map(m => `<button data-min="${m}">${m} Min.</button>`).join('');
+  $('tmPresets').addEventListener('click', e => { const m = e.target.dataset && e.target.dataset.min; if (m) tmDauerSetzen(m * 60000); });
+
+  // Knöpfe
+  $('tabStoppuhr').onclick = () => modusWechseln('stoppuhr');
+  $('tabTimer').onclick = () => modusWechseln('timer');
+  $('swRechts').onclick = () => { swUmschalten(); schleifeStarten(); };
+  $('swLinks').onclick = () => { st.sw.laeuft ? swRunde() : swZuruecksetzen(); };
+  $('tmRechts').onclick = () => { tmUmschalten(); schleifeStarten(); };
+  $('tmLinks').onclick = tmAbbrechen;
+  $('btnMini').onclick = miniUmschalten;
+  $('btnHilfe').onclick = () => $('dlgHilfe').showModal();
+  $('btnHilfeZu').onclick = () => $('dlgHilfe').close();
+  if (!('documentPictureInPicture' in window)) $('btnMini').title = 'Mini-Fenster: nur in Edge und Chrome verfügbar';
+
+  // Einstellungen
+  const ton = $('optTon');
+  Object.entries(TOENE).forEach(([k, v]) => ton.add(new Option(v, k)));
+  $('btnEinst').onclick = () => { einstZeigen(); $('dlgEinst').showModal(); };
+  $('btnSchliessen').onclick = () => $('dlgEinst').close();
+  $('segTheme').addEventListener('click', e => { const w = e.target.dataset && e.target.dataset.wert; if (w) { st.einst.theme = w; einstGeaendert(); } });
+  $('optHundertstel').onchange = e => { st.einst.hundertstel = e.target.checked; einstGeaendert(); };
+  $('optTitel').onchange = e => { st.einst.titel = e.target.checked; einstGeaendert(); };
+  $('optWiederholen').onchange = e => { st.einst.wiederholen = e.target.checked; einstGeaendert(); };
+  ton.onchange = e => { st.einst.ton = e.target.value; einstGeaendert(); tonSpielen(); };
+  $('btnProbe').onclick = () => tonSpielen();
+  $('btnMitteilung').onclick = async () => {
+    try { await Notification.requestPermission(); } catch (e) {}
+    einstZeigen();
+  };
+
+  document.addEventListener('keydown', tastendruck);
+  document.addEventListener('pointerdown', audioBereit, { once: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { zeichnen(); schleifeStarten(); } });
+  // Wenn die Datei in einem zweiten Fenster geöffnet ist: Stand übernehmen
+  window.addEventListener('storage', e => { if (e.key === SPEICHER) { laden(); themeAnwenden(); tmPlanen(); zeichnen(); schleifeStarten(); } });
+
+  $('versionText').textContent = 'Stoppuhr ' + VERSION + ' · portabel';
+  themeAnwenden();
+  // Ist der Timer abgelaufen, während die Seite zu war?
+  if (st.tm.zustand === 'laeuft' && tmRest() <= 0) { st.tm.zustand = 'fertig'; speichern(); }
+  if (st.tm.zustand === 'fertig') alarmStart();
+  tmPlanen();
+  zeichnen();
+  schleifeStarten();
+}
+
+function einstZeigen() {
+  $('segTheme').querySelectorAll('button').forEach(b => b.classList.toggle('aktiv', b.dataset.wert === st.einst.theme));
+  $('optHundertstel').checked = st.einst.hundertstel;
+  $('optTitel').checked = st.einst.titel;
+  $('optWiederholen').checked = st.einst.wiederholen;
+  $('optTon').value = st.einst.ton;
+  const ok = 'Notification' in window;
+  const p = ok ? Notification.permission : 'unsupported';
+  $('btnMitteilung').style.display = p === 'default' ? '' : 'none';
+  $('mitteilungStatus').textContent = { granted: 'Mitteilungen sind erlaubt.', denied: 'Mitteilungen sind im Browser blockiert.', unsupported: 'Dieser Browser unterstützt keine Mitteilungen.', default: '' }[p] || '';
+}
+function einstGeaendert() {
+  rundenSchluessel = '';
+  speichern(); themeAnwenden(); einstZeigen(); zeichnen();
+}
+
+einrichten();
+</script>
+</body>
+</html>

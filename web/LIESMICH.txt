@@ -1,0 +1,41 @@
+Stoppuhr - portable Version fuer Windows (und jeden anderen Rechner)
+====================================================================
+
+Inhalt
+------
+  Stoppuhr.html          Die komplette App in einer einzigen Datei (laeuft offline).
+  Stoppuhr starten.cmd   Startet die Stoppuhr unter Windows in Edge oder Chrome
+                         als eigenes Fenster, ohne Tabs und Adressleiste.
+
+Starten
+-------
+  Windows:  Doppelklick auf "Stoppuhr starten.cmd".
+            Falls "Der Computer wurde durch Windows geschuetzt" erscheint:
+            "Weitere Informationen" -> "Trotzdem ausfuehren".
+            Alternativ einfach Stoppuhr.html per Doppelklick im Browser oeffnen.
+  Mac/Linux: Stoppuhr.html in Chrome, Edge, Brave oder Firefox oeffnen.
+
+Beide Dateien koennen z. B. auf einem USB-Stick oder in OneDrive liegen.
+Eine Installation oder Administratorrechte sind nicht noetig.
+
+Funktionen
+----------
+  - Stoppuhr mit Runden (schnellste gruen, langsamste rot)
+  - Timer mit Schnellwahl, Fortschrittsring und Alarmton
+  - Mini-Fenster, das immer ueber allen Programmen bleibt (nur Edge und Chrome)
+  - Erscheinungsbild: System, Hell oder Dunkel
+
+Tasten
+------
+  Leertaste  Start / Stopp
+  L          Runde
+  R          Zuruecksetzen bzw. Timer abbrechen
+  T          Stoppuhr / Timer wechseln
+  M          Mini-Fenster ein/aus
+
+Hinweis
+-------
+  Einstellungen und der laufende Stand werden im Browser des jeweiligen
+  Rechners gespeichert, nicht auf dem USB-Stick.
+
+Neueste Version: https://github.com/CountScampula/Stopwatch_App/releases/latest

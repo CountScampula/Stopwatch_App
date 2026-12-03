@@ -1,0 +1,29 @@
+name: Portable Version aktualisieren
+
+# Bei Änderungen an der portablen Version (web/) werden Stoppuhr.html und
+# Stoppuhr-portabel.zip im neuesten Release ersetzt – ohne neue Mac-Version.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ZIP packen
+        run: ./scripts/package_web.sh
+
+      - name: In neuestes Release hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --json tagName --jq .tagName)
+          echo "Neuestes Release: $TAG"
+          gh release upload "$TAG" "web/Stoppuhr.html" "Stoppuhr-portabel.zip" --clobber

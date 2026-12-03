@@ -1,0 +1,3 @@
+# Windows-Dateien der portablen Version immer mit CRLF auschecken
+*.cmd text eol=crlf
+web/LIESMICH.txt text eol=crlf

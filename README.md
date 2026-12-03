@@ -6,11 +6,14 @@
 
 <p align="center">
   A simple stopwatch and timer for macOS.<br>
-  Native SwiftUI app · macOS 12 or later · Apple Silicon &amp; Intel
+  Native SwiftUI app · macOS 12 or later · Apple Silicon &amp; Intel<br>
+  Plus a portable version for Windows and Linux (a single HTML file)
 </p>
 
 <p align="center">
-  <a href="https://github.com/CountScampula/Stopwatch_App/releases/latest"><b>⬇︎ Download the latest version</b></a>
+  <a href="https://github.com/CountScampula/Stopwatch_App/releases/latest/download/Stoppuhr.dmg"><b>⬇︎ macOS (DMG)</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/CountScampula/Stopwatch_App/releases/latest/download/Stoppuhr-portabel.zip"><b>⬇︎ Windows / Linux (portable ZIP)</b></a>
 </p>
 
 ---
@@ -34,6 +37,20 @@ The user interface is in German.
 3. The app is not notarized by Apple, so macOS blocks it on first launch. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to the message about Stoppuhr. You only need to do this once.
 
 After that, the app checks for updates once a day and installs them after asking you. To check manually, choose **Stoppuhr → Nach Updates suchen …** (Check for Updates).
+
+## Portable version (Windows, Linux, any browser)
+
+`web/Stoppuhr.html` is the whole app in a single HTML file that works offline. No installation and no admin rights are needed, so it can live on a USB stick or in a cloud folder.
+
+1. Download [`Stoppuhr-portabel.zip`](https://github.com/CountScampula/Stopwatch_App/releases/latest/download/Stoppuhr-portabel.zip) and unzip it.
+2. **Windows:** double-click `Stoppuhr starten.cmd`. It opens the stopwatch in Microsoft Edge or Google Chrome as its own app window (no tabs, no address bar). If Windows SmartScreen appears, click **More info → Run anyway**.
+   **Linux / Mac:** open `Stoppuhr.html` in Chrome, Edge, Brave or Firefox.
+
+It has the same core features as the Mac app: stopwatch with laps, timer with alarm sound and notifications, System/Light/Dark appearance, and the same keyboard shortcuts.
+The **floating mini window** uses the browser's Document Picture-in-Picture API and stays on top of all other windows. It only works in Chrome and Edge.
+There is no tray icon. Settings and the running state are stored in the browser on each computer.
+
+Changes to `web/` are uploaded to the latest release automatically by `.github/workflows/web-release.yml`, without a new Mac release.
 
 ## Keyboard shortcuts
 
@@ -95,4 +112,6 @@ Each release needs a higher version number than the previous one.
 | `assets/`                       | App icon (PNG and SVG source)                   |
 | `scripts/make_appcast.py`       | Signs the DMG and writes the Sparkle appcast    |
 | `.github/workflows/release.yml` | Release workflow                                |
+| `web/`                          | Portable version (HTML + Windows launcher)      |
+| `.github/workflows/web-release.yml` | Uploads the portable version to the latest release |
 | `VERSION`                       | Current version number                          |
