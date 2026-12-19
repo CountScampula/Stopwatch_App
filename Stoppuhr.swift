@@ -258,18 +258,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateStatusItem()
     }
 
-    // MARK: Hauptfenster
+    // MARK: Fenster im Glass-Stil
 
-    private func createMainWindow() {
+    /// Fenster mit durchscheinendem, unscharfem Hintergrund (Schreibtisch scheint durch)
+    /// und transparenter Titelleiste. Der Inhalt beginnt unterhalb der Titelleiste.
+    static func makeGlassWindow<V: View>(_ root: V, size: NSSize) -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 560),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+
+        let effect = NSVisualEffectView()
+        effect.material = .underWindowBackground
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+
+        let host = NSHostingView(rootView: root)
+        host.translatesAutoresizingMaskIntoConstraints = false
+        effect.addSubview(host)
+        window.contentView = effect
+
+        let top: NSLayoutYAxisAnchor
+        if let guide = window.contentLayoutGuide as? NSLayoutGuide {
+            top = guide.topAnchor
+        } else {
+            top = effect.topAnchor
+        }
+        NSLayoutConstraint.activate([
+            host.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
+            host.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
+            host.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
+            host.topAnchor.constraint(equalTo: top)
+        ])
+        window.setContentSize(size)
+        return window
+    }
+
+    // MARK: Hauptfenster
+
+    private func createMainWindow() {
+        let window = AppDelegate.makeGlassWindow(ContentView(), size: NSSize(width: 340, height: 560))
         window.title = "Stoppuhr"
-        window.contentViewController = NSHostingController(rootView: ContentView())
-        window.setContentSize(NSSize(width: 340, height: 560))
         window.minSize = NSSize(width: 320, height: 500)
         window.isReleasedWhenClosed = false
 
@@ -332,15 +365,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func showBoard() {
         popover?.performClose(nil)
         if boardWindow == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 1000, height: 640),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                backing: .buffered,
-                defer: false
-            )
+            let window = AppDelegate.makeGlassWindow(BoardView(), size: NSSize(width: 1000, height: 640))
             window.title = "Timer-Tafel"
-            window.contentViewController = NSHostingController(rootView: BoardView())
-            window.setContentSize(NSSize(width: 1000, height: 640))
             window.minSize = NSSize(width: 480, height: 360)
             window.collectionBehavior = [.fullScreenPrimary]
             window.isReleasedWhenClosed = false
@@ -903,6 +929,42 @@ func formatCountdown(_ t: TimeInterval) -> String {
     return String(format: "%02d:%02d", m, s)
 }
 
+// MARK: - Glas-Optik (Liquid Glass ab macOS 26, sonst Milchglas)
+
+extension View {
+    /// Liquid Glass ab macOS 26, auf älteren Systemen ein Material mit leichter Lichtkante
+    @ViewBuilder
+    func glassSurface<S: Shape>(in shape: S, tint: Color? = nil) -> some View {
+        if #available(macOS 26.0, *) {
+            if let tint = tint {
+                self.glassEffect(.regular.tint(tint), in: shape)
+            } else {
+                self.glassEffect(.regular, in: shape)
+            }
+        } else {
+            self
+                .background(
+                    ZStack {
+                        shape.fill(.regularMaterial)
+                        shape.fill(tint ?? Color.clear)
+                    }
+                )
+                .overlay(shape.stroke(Color.white.opacity(0.22), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 4)
+        }
+    }
+
+    /// Glas-Knöpfe ab macOS 26, sonst Standard-Knöpfe
+    @ViewBuilder
+    func glassButtons() -> some View {
+        if #available(macOS 26.0, *) {
+            self.buttonStyle(.glass)
+        } else {
+            self
+        }
+    }
+}
+
 // MARK: - Gemeinsame Bausteine
 
 struct ModePicker: View {
@@ -1105,7 +1167,7 @@ struct LapList: View {
     @AppStorage(Prefs.showHundredths) private var showHundredths = true
 
     var body: some View {
-        List(sw.laps) { lap in
+        let list = List(sw.laps) { lap in
             HStack {
                 Text("Runde \(lap.number)")
                 Spacer()
@@ -1113,6 +1175,16 @@ struct LapList: View {
                     .font(.body.monospacedDigit())
             }
             .foregroundColor(color(for: lap))
+        }
+        if #available(macOS 13.0, *) {
+            list
+                .scrollContentBackground(.hidden)
+                .padding(.vertical, 4)
+                .glassSurface(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.horizontal, 14)
+                .padding(.bottom, 6)
+        } else {
+            list
         }
     }
 
@@ -1138,9 +1210,9 @@ struct RoundButtonStyle: ButtonStyle {
             .padding(.horizontal, 6)
             .foregroundColor(color)
             .frame(width: size, height: size)
-            .background(
-                Circle().fill(color.opacity(configuration.isPressed ? 0.35 : 0.18))
-            )
+            .glassSurface(in: Circle(), tint: color.opacity(configuration.isPressed ? 0.36 : 0.20))
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
             .contentShape(Circle())
     }
 }
@@ -1231,6 +1303,7 @@ struct ContentView: View {
                 }
                 .help("Mehrere beschriftbare Timer gleichzeitig, auch im Vollbild (⌘2)")
             }
+            .glassButtons()
             .padding(.bottom, 14)
         }
         .frame(minWidth: 320, idealWidth: 340, minHeight: 500, idealHeight: 560)
@@ -1393,7 +1466,8 @@ struct MiniView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .glassSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(10)          // Platz für den Schatten des Glases
         .fixedSize()
     }
 
@@ -1795,6 +1869,7 @@ struct BoardView: View {
             .help("Vollbild ein/aus (⌃⌘F)")
         }
         .controlSize(.large)
+        .glassButtons()
     }
 }
 
@@ -1809,7 +1884,9 @@ struct PillButtonStyle: ButtonStyle {
             .foregroundColor(color)
             .padding(.horizontal, size * 1.2)
             .padding(.vertical, size * 0.45)
-            .background(Capsule().fill(color.opacity(configuration.isPressed ? 0.32 : 0.18)))
+            .glassSurface(in: Capsule(), tint: color.opacity(configuration.isPressed ? 0.34 : 0.18))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
             .contentShape(Capsule())
     }
 }
@@ -1925,13 +2002,11 @@ struct BoardCard: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.vertical, h * 0.04)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(timer.state == .finished ? Color.red.opacity(0.08) : Color(nsColor: .controlBackgroundColor))
-        )
+        .glassSurface(in: RoundedRectangle(cornerRadius: 26, style: .continuous),
+                      tint: timer.state == .finished ? Color.red.opacity(0.22) : nil)
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: 3)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(borderColor, lineWidth: 2.5)
         )
         .overlay(alignment: .topTrailing) {
             Button { confirmRemove() } label: {

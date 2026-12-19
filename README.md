@@ -26,6 +26,7 @@
 - **Floating mini window**. Stays on top of all other windows, on every desktop and above full-screen apps. Clicking it does not take focus away from the app you are working in.
 - **Menu bar icon** with the running time next to it. Left-click opens the clock as a popover, right-click opens a menu, for example to start a timer quickly.
 - **Minimize to the menu bar** instead of the Dock. If you like, you can hide the Dock icon completely.
+- **Design inspired by Apple's Liquid Glass**. On macOS 26 the app uses the real Liquid Glass material for buttons, cards and the mini window, while older macOS versions get a frosted-glass look. The windows are translucent. The portable version recreates the style in CSS.
 - **Appearance**: System, Light or Dark.
 - **Automatic updates** via [Sparkle](https://sparkle-project.org).
 

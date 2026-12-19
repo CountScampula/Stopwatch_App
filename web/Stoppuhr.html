@@ -140,6 +140,90 @@ body.mini{flex-direction:row;justify-content:center;align-items:center;backgroun
 .miniLeiste button{border:0;background:var(--soft);border-radius:9px;width:36px;height:36px;display:grid;place-items:center}
 .miniLeiste button svg{width:17px;height:17px}
 .miniLeiste .modus{background:none;color:var(--muted);width:26px}
+
+/* =====================================================================
+   Glass-Stil (angelehnt an Apples Liquid Glass)
+   Farbiger Hintergrund, durchscheinende Flächen mit Unschärfe,
+   Lichtkanten und Kapsel-Knöpfe. Überschreibt die Grundgestaltung oben.
+   ===================================================================== */
+:root{
+  --glas:rgba(255,255,255,.42); --glas-stark:rgba(255,255,255,.62); --glas-rand:rgba(255,255,255,.75);
+  --glas-licht:rgba(255,255,255,.9); --glas-schatten:0 10px 34px rgba(31,38,64,.14),0 2px 6px rgba(31,38,64,.06);
+  --unschaerfe:blur(26px) saturate(185%);
+  --hg1:#ffd7c2; --hg2:#c9dcff; --hg3:#d9f3e4; --hg4:#f6d4f1; --hgbasis:#eef1f7;
+}
+html[data-theme="dark"]{
+  --glas:rgba(38,44,58,.46); --glas-stark:rgba(58,66,84,.62); --glas-rand:rgba(255,255,255,.14);
+  --glas-licht:rgba(255,255,255,.22); --glas-schatten:0 12px 40px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3);
+  --hg1:#5a2a1c; --hg2:#1d2f5e; --hg3:#173d33; --hg4:#3f1f4a; --hgbasis:#0e1118;
+}
+body{background:var(--hgbasis)}
+/* Weiche Farbflächen hinter dem Glas */
+body::before{content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(38% 42% at 18% 20%,var(--hg1) 0%,transparent 70%),
+    radial-gradient(42% 46% at 82% 18%,var(--hg2) 0%,transparent 72%),
+    radial-gradient(40% 44% at 78% 84%,var(--hg3) 0%,transparent 72%),
+    radial-gradient(36% 40% at 20% 86%,var(--hg4) 0%,transparent 70%);
+  filter:blur(8px)}
+/* Glasfläche: durchscheinend, unscharf, mit Lichtkante oben */
+.karte,.runden,.tkarte,.segment,dialog,.leiste button,.icon{
+  background:var(--glas);
+  -webkit-backdrop-filter:var(--unschaerfe);backdrop-filter:var(--unschaerfe);
+  border:1px solid var(--glas-rand);
+  box-shadow:inset 0 1px 0 var(--glas-licht),inset 0 -1px 0 rgba(255,255,255,.08),var(--glas-schatten);
+}
+.karte{border-radius:30px}
+.runden{border-radius:24px}
+.runde{border-bottom-color:color-mix(in srgb,var(--line) 60%,transparent)}
+.tkarte{border-radius:30px;border-width:1px}
+.tkarte.laeuft{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ring) 60%,transparent),inset 0 1px 0 var(--glas-licht),var(--glas-schatten)}
+.tkarte.pause{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--gray) 45%,transparent),inset 0 1px 0 var(--glas-licht),var(--glas-schatten)}
+.tkarte.fertig{border-color:var(--glas-rand);box-shadow:inset 0 0 0 2.5px var(--red),inset 0 1px 0 var(--glas-licht),var(--glas-schatten)}
+@keyframes karteAlarm{50%{background:color-mix(in srgb,var(--red) 22%,var(--glas))}}
+/* Umschalter als Glaskapsel */
+.segment{border-radius:999px;padding:4px}
+.segment button{border-radius:999px;transition:background .25s,color .25s,box-shadow .25s}
+.segment button.aktiv{background:var(--glas-stark);box-shadow:inset 0 1px 0 var(--glas-licht),0 2px 10px rgba(0,0,0,.10)}
+.icon{border-radius:999px;width:38px;height:38px}
+/* Runde Knöpfe: getöntes Glas */
+.rund{-webkit-backdrop-filter:var(--unschaerfe);backdrop-filter:var(--unschaerfe);
+  border:1px solid var(--glas-rand);transition:transform .15s ease,filter .15s;
+  box-shadow:inset 0 1px 0 var(--glas-licht),0 6px 18px rgba(0,0,0,.10)}
+.rund:active:not(:disabled),.tbtn:active:not(:disabled),.leiste button:active:not(:disabled),.icon:active{transform:scale(.95)}
+.rund.gruen,.tbtn.gruen{background:color-mix(in srgb,var(--green) 22%,var(--glas))}
+.rund.rot,.tbtn.rot{background:color-mix(in srgb,var(--red) 22%,var(--glas))}
+.rund.grau,.tbtn.grau{background:color-mix(in srgb,var(--gray) 16%,var(--glas))}
+.rund.orange,.tbtn.orange{background:color-mix(in srgb,var(--accent) 22%,var(--glas))}
+.tbtn{border:1px solid var(--glas-rand);-webkit-backdrop-filter:var(--unschaerfe);backdrop-filter:var(--unschaerfe);
+  box-shadow:inset 0 1px 0 var(--glas-licht);transition:transform .15s ease}
+/* Leiste der Tafel */
+.leiste button{border-radius:999px;padding:8px 16px;transition:transform .15s ease}
+.leiste .haupt{background:color-mix(in srgb,var(--accent) 78%,transparent);border-color:color-mix(in srgb,var(--accent) 50%,white 20%)}
+/* Eingabefelder */
+.dauer select,.tdauer input,.tdauer select,.dlg select{background:var(--glas-stark);border-color:var(--glas-rand);border-radius:10px}
+.presets button{background:var(--glas);border-color:var(--glas-rand);border-radius:999px;-webkit-backdrop-filter:var(--unschaerfe);backdrop-filter:var(--unschaerfe)}
+/* Fortschritt */
+.tbalken{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.ring circle:first-child{stroke:color-mix(in srgb,var(--ink) 10%,transparent)}
+/* Dialoge */
+dialog{border-radius:28px}
+dialog::backdrop{background:rgba(10,14,22,.25);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.btn{border-radius:999px;padding:8px 18px}
+.btn.zweit{background:var(--glas-stark);border:1px solid var(--glas-rand)}
+/* Mini-Fenster */
+body.mini{background:var(--hgbasis);padding:0 10px}
+body.mini::before{filter:blur(4px)}
+.miniLeiste button{background:var(--glas);border:1px solid var(--glas-rand);border-radius:999px;
+  -webkit-backdrop-filter:var(--unschaerfe);backdrop-filter:var(--unschaerfe);box-shadow:inset 0 1px 0 var(--glas-licht)}
+.miniLeiste .modus{background:none;border:0;box-shadow:none}
+input[type=checkbox]{accent-color:var(--accent)}
+/* Wer weniger Transparenz eingestellt hat, bekommt ruhige, deckende Flächen */
+@media (prefers-reduced-transparency: reduce){
+  body::before{display:none}
+  .karte,.runden,.tkarte,.segment,dialog,.leiste button,.icon,.rund,.tbtn,.presets button,.miniLeiste button{
+    -webkit-backdrop-filter:none;backdrop-filter:none;background-color:var(--panel)}
+}
 </style>
 </head>
 <body>
@@ -260,7 +344,7 @@ body.mini{flex-direction:row;justify-content:center;align-items:center;backgroun
 
 <script>
 'use strict';
-const VERSION = '1.1';
+const VERSION = '1.2';
 const SPEICHER = 'stoppuhr-portabel-v1';
 const PRESETS = [1, 3, 5, 10, 15, 20, 30, 45];
 const TOENE = { glocke: 'Glocke', piep: 'Piepton', gong: 'Gong', digital: 'Digitalwecker', sanft: 'Sanft' };
