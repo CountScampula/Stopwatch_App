@@ -20,10 +20,12 @@
 
 ## Features
 
-- **Stopwatch** with hundredths of a second and lap times. The fastest lap is shown in green, the slowest in red.
-- **Multiple timers with full-screen view**. Run up to 12 timers at once, each with its own label and duration, for example one per group on a projector. A finished timer flashes red until you acknowledge it.
-- **Timer (countdown)**. Set hours, minutes and seconds, or pick a preset (1–45 min). A progress ring shows the remaining time. When the time is up you get an alarm sound (selectable, optionally repeated) and a notification if the app is in the background.
-- **Floating mini window**. Stays on top of all other windows, on every desktop and above full-screen apps. Clicking it does not take focus away from the app you are working in.
+- **Stopwatch** with a dial: a seconds ring with tick marks and a glowing dot, total time and the current lap. Lap times come with bars for comparison; the fastest lap is marked green ▲, the slowest red ▼.
+- **Multiple timers with full-screen view**. Run up to 12 timers at once, each with its own label, duration, color and icon, for example one per group on a projector. Each card drains like a glass of liquid as time runs out. A finished timer flashes red until you acknowledge it.
+- **Timer (countdown)** with a ring that shifts from green to orange to red and pulses in the last 10 seconds. Set the duration by dragging on the ring, with preset chips or recently used durations; the timer also shows when it will finish.
+- **Accent colors** (orange, blue, green, purple, rosé, graphite) with an optional colored glow behind the glass, icon buttons with spring animations and haptic feedback on Force Touch trackpads.
+- **Alarm**: when the time is up you get an alarm sound (selectable, optionally repeated) and a notification if the app is in the background.
+- **Floating mini window** as a slim capsule, either with a progress ring or with the whole capsule filling up and draining (selectable). Its buttons appear when the mouse hovers over it. Stays on top of all other windows, on every desktop and above full-screen apps. Clicking it does not take focus away from the app you are working in.
 - **Menu bar icon** with the running time next to it. Left-click opens the clock as a popover, right-click opens a menu, for example to start a timer quickly.
 - **Minimize to the menu bar** instead of the Dock. If you like, you can hide the Dock icon completely.
 - **Design inspired by Apple's Liquid Glass**. On macOS 26 the app uses the real Liquid Glass material for buttons, cards and the mini window, while older macOS versions get a frosted-glass look. The windows are translucent. The portable version recreates the style in CSS.

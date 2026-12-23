@@ -29,7 +29,12 @@ enum Prefs {
     static let timerDuration     = "timerDuration"     // Sekunden
     static let timerSound        = "timerSound"
     static let timerRepeatSound  = "timerRepeatSound"
-    static let board             = "boardTimers"       // Timer-Tafel (Namen und Dauern)
+    static let board             = "boardTimers"       // Timer-Tafel (Namen, Dauern, Farben, Symbole)
+    static let accent            = "accent"            // AccentTheme
+    static let accentGlow        = "accentGlow"
+    static let miniStyle         = "miniStyle"         // ring | fill
+    static let miniButtonsAlways = "miniButtonsAlways"
+    static let recentDurations   = "recentDurations"   // zuletzt benutzte Timer-Dauern
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -43,7 +48,11 @@ enum Prefs {
             mode: ClockMode.stopwatch.rawValue,
             timerDuration: 300.0,
             timerSound: "Glass",
-            timerRepeatSound: true
+            timerRepeatSound: true,
+            accent: "orange",
+            accentGlow: true,
+            miniStyle: "ring",
+            miniButtonsAlways: false
         ])
     }
 
@@ -301,12 +310,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Hauptfenster
 
     private func createMainWindow() {
-        let window = AppDelegate.makeGlassWindow(ContentView(), size: NSSize(width: 340, height: 560))
+        let window = AppDelegate.makeGlassWindow(ContentView(), size: NSSize(width: 360, height: 700))
         window.title = "Stoppuhr"
-        window.minSize = NSSize(width: 320, height: 500)
+        window.minSize = NSSize(width: 340, height: 620)
         window.isReleasedWhenClosed = false
 
-        let autosaveName = "StoppuhrHauptfenster"
+        let autosaveName = "StoppuhrHauptfenster2"
         let hasSavedFrame = UserDefaults.standard.string(forKey: "NSWindow Frame \(autosaveName)") != nil
         window.setFrameAutosaveName(autosaveName)
         if !hasSavedFrame { window.center() }
@@ -397,7 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let host = DraggableHostingView(
                 rootView: MiniView(onClose: { [weak self] in self?.hideMini() })
             )
-            let size = host.fittingSize
+            let size = MiniView.panelSize
             host.frame = NSRect(origin: .zero, size: size)
 
             let panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: size))
@@ -478,9 +487,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Stoppuhr")
-        image?.isTemplate = true
-        button.image = image
+        if alarm {
+            let image = NSImage(systemSymbolName: "exclamationmark.circle.fill", accessibilityDescription: "Zeit um")
+            button.image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.white, .systemRed]))
+        } else if timerActive {
+            button.image = AppDelegate.ringImage(fraction: countdown.progress)
+        } else if let next = board.nextRunning {
+            button.image = AppDelegate.ringImage(fraction: next.progress)
+        } else {
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Stoppuhr")
+            image?.isTemplate = true
+            button.image = image
+        }
 
         if title.isEmpty {
             button.title = ""
@@ -496,6 +514,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let needsTicking = showTime && (sw.isRunning || countdown.state == .running || board.anyRunning)
         if needsTicking { startStatusTimer() } else { stopStatusTimer() }
+    }
+
+    /// Kleiner Ring für die Menüleiste, der sich mit der Zeit leert
+    static func ringImage(fraction: Double) -> NSImage {
+        let size = NSSize(width: 16, height: 16)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let r = rect.insetBy(dx: 2, dy: 2)
+            let track = NSBezierPath(ovalIn: r)
+            track.lineWidth = 2.2
+            NSColor.black.withAlphaComponent(0.3).setStroke()
+            track.stroke()
+            if fraction > 0.001 {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: NSPoint(x: rect.midX, y: rect.midY), radius: r.width / 2,
+                              startAngle: 90, endAngle: 90 - 360 * CGFloat(min(1, fraction)), clockwise: true)
+                arc.lineWidth = 2.2
+                arc.lineCapStyle = .round
+                NSColor.black.setStroke()
+                arc.stroke()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     private func startStatusTimer() {
@@ -683,6 +725,9 @@ final class Stopwatch: ObservableObject {
     private var startUptime: TimeInterval?
     private var lastLapTotal: TimeInterval = 0
 
+    /// Zeit seit der letzten Runde
+    var currentLap: TimeInterval { elapsed - lastLapTotal }
+
     var elapsed: TimeInterval {
         if let start = startUptime {
             return accumulated + (systemUptime - start)
@@ -734,6 +779,8 @@ final class CountdownTimer: ObservableObject {
     @Published var duration: TimeInterval {
         didSet { UserDefaults.standard.set(duration, forKey: Prefs.timerDuration) }
     }
+    /// Zuletzt gestartete Dauern (neueste zuerst, höchstens 4)
+    @Published private(set) var recents: [TimeInterval] = []
 
     private var endUptime: TimeInterval?
     private var pausedRemaining: TimeInterval = 0
@@ -743,6 +790,14 @@ final class CountdownTimer: ObservableObject {
     private init() {
         Prefs.registerDefaults()
         duration = max(0, UserDefaults.standard.double(forKey: Prefs.timerDuration))
+        recents = (UserDefaults.standard.array(forKey: Prefs.recentDurations) as? [Double]) ?? []
+    }
+
+    private func remember(_ d: TimeInterval) {
+        var list = recents.filter { $0 != d }
+        list.insert(d, at: 0)
+        recents = Array(list.prefix(4))
+        UserDefaults.standard.set(recents, forKey: Prefs.recentDurations)
     }
 
     var remaining: TimeInterval {
@@ -772,6 +827,7 @@ final class CountdownTimer: ObservableObject {
         switch state {
         case .idle:
             guard duration > 0 else { return }
+            remember(duration)
             schedule(duration)
         case .paused:
             schedule(pausedRemaining)
@@ -965,6 +1021,104 @@ extension View {
     }
 }
 
+// MARK: - Akzentfarben, Schimmer, Haptik
+
+enum AccentTheme: String, CaseIterable, Identifiable {
+    case orange, blue, green, purple, rose, graphite
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .orange:   return "Orange"
+        case .blue:     return "Blau"
+        case .green:    return "Grün"
+        case .purple:   return "Lila"
+        case .rose:     return "Rosé"
+        case .graphite: return "Graphit"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .orange:   return Color(red: 1.00, green: 0.48, blue: 0.18)
+        case .blue:     return Color(red: 0.04, green: 0.52, blue: 1.00)
+        case .green:    return Color(red: 0.19, green: 0.70, blue: 0.35)
+        case .purple:   return Color(red: 0.61, green: 0.36, blue: 0.96)
+        case .rose:     return Color(red: 0.88, green: 0.38, blue: 0.49)
+        case .graphite: return Color(red: 0.42, green: 0.45, blue: 0.50)
+        }
+    }
+
+    static func from(_ raw: String) -> AccentTheme { AccentTheme(rawValue: raw) ?? .orange }
+}
+
+enum MiniStyle: String, CaseIterable, Identifiable {
+    case ring, fill
+    var id: String { rawValue }
+    var title: String { self == .ring ? "Ring" : "Füllung" }
+}
+
+/// Dezenter Farbschimmer in der Akzentfarbe hinter dem Glas
+struct AccentGlow: View {
+    @AppStorage(Prefs.accent) private var accentRaw = AccentTheme.orange.rawValue
+    @AppStorage(Prefs.accentGlow) private var glow = true
+
+    var body: some View {
+        let c = AccentTheme.from(accentRaw).color
+        ZStack {
+            if glow {
+                RadialGradient(colors: [c.opacity(0.20), .clear], center: .top, startRadius: 0, endRadius: 420)
+                RadialGradient(colors: [c.opacity(0.09), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 380)
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(.easeInOut(duration: 0.4), value: accentRaw)
+    }
+}
+
+enum Haptics {
+    /// Leichtes Klicken auf Trackpads mit Force Touch
+    static func tap() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+    }
+    static func tick() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+}
+
+extension View {
+    /// Ziffern rollen beim Wechsel weich weiter (ab macOS 14)
+    @ViewBuilder
+    func rollingDigits<V: Equatable>(_ value: V, down: Bool = false) -> some View {
+        if #available(macOS 14.0, *) {
+            self
+                .contentTransition(.numericText(countsDown: down))
+                .animation(.snappy(duration: 0.25), value: value)
+        } else {
+            self
+        }
+    }
+}
+
+/// Farbe eines Countdowns je nach verbleibendem Anteil: grün → orange → rot
+func countdownColor(_ fraction: Double) -> Color {
+    if fraction > 0.5 { return Color(red: 0.20, green: 0.78, blue: 0.35) }
+    if fraction > 0.2 { return Color(red: 1.00, green: 0.62, blue: 0.04) }
+    return Color(red: 1.00, green: 0.27, blue: 0.23)
+}
+
+private let clockFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm"
+    return f
+}()
+
+func shortDuration(_ t: TimeInterval) -> String {
+    let s = Int(t.rounded())
+    if s % 60 == 0 { return "\(s / 60) Min." }
+    return formatCountdown(t)
+}
+
 // MARK: - Gemeinsame Bausteine
 
 struct ModePicker: View {
@@ -981,73 +1135,287 @@ struct ModePicker: View {
     }
 }
 
-struct TimeDisplay: View {
+/// Großer Zeittext, Hundertstel kleiner und gedämpft
+struct BigTime: View {
+    let text: String
+    let size: CGFloat
+    var weight: Font.Weight = .light
+    var color: Color = .primary
+
+    var body: some View {
+        if let comma = text.lastIndex(of: ",") {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(text[..<comma])
+                    .font(.system(size: size, weight: weight, design: .rounded).monospacedDigit())
+                Text(text[comma...])
+                    .font(.system(size: size * 0.58, weight: weight, design: .rounded).monospacedDigit())
+                    .foregroundColor(.secondary)
+            }
+            .foregroundColor(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+        } else {
+            Text(text)
+                .font(.system(size: size, weight: weight, design: .rounded).monospacedDigit())
+                .foregroundColor(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+        }
+    }
+}
+
+/// Strichskala wie bei einer Uhr
+struct DialTicks: View {
+    var count: Int = 60
+    var majorEvery: Int = 5
+
+    var body: some View {
+        GeometryReader { geo in
+            let r = min(geo.size.width, geo.size.height) / 2
+            ZStack {
+                ForEach(0..<count, id: \.self) { i in
+                    let major = i % majorEvery == 0
+                    Capsule()
+                        .fill(Color.primary.opacity(major ? 0.5 : 0.2))
+                        .frame(width: major ? 2.4 : 1.3, height: major ? r * 0.11 : r * 0.06)
+                        .offset(y: -r + (major ? r * 0.055 : r * 0.03))
+                        .rotationEffect(.degrees(Double(i) / Double(count) * 360))
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Zifferblatt der Stoppuhr: Sekundenring mit Leuchtpunkt, Gesamtzeit, laufende Runde
+struct StopwatchDial: View {
     @ObservedObject var sw: Stopwatch
-    var size: CGFloat
-    var weight: Font.Weight = .light
-    @AppStorage(Prefs.showHundredths) private var showHundredths = true
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 0.01, paused: !sw.isRunning)) { _ in
-            Text(formatTime(sw.elapsed, hundredths: showHundredths))
-                .font(.system(size: size, weight: weight, design: .rounded).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-        }
-    }
-}
-
-struct CountdownDisplay: View {
-    @ObservedObject var timer: CountdownTimer
-    var size: CGFloat
-    var weight: Font.Weight = .light
-
-    var body: some View {
-        let animating = timer.state == .running || timer.state == .finished
-        TimelineView(.animation(minimumInterval: 0.05, paused: !animating)) { context in
-            let blinkOff = timer.state == .finished
-                && Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-            Text(formatCountdown(timer.remaining))
-                .font(.system(size: size, weight: weight, design: .rounded).monospacedDigit())
-                .foregroundColor(timer.state == .finished ? .red : .primary)
-                .opacity(blinkOff ? 0.3 : 1)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-        }
-    }
-}
-
-struct CountdownRing: View {
-    @ObservedObject var timer: CountdownTimer
     var diameter: CGFloat
-    var fontSize: CGFloat
+    @AppStorage(Prefs.showHundredths) private var showHundredths = true
+    @AppStorage(Prefs.accent) private var accentRaw = AccentTheme.orange.rawValue
 
     var body: some View {
+        let accent = AccentTheme.from(accentRaw).color
+        let line = max(3, diameter * 0.022)
         ZStack {
             Circle()
-                .stroke(Color.secondary.opacity(0.18), lineWidth: diameter * 0.045)
-            TimelineView(.animation(minimumInterval: 0.05, paused: timer.state != .running)) { _ in
-                Circle()
-                    .trim(from: 0, to: timer.progress)
-                    .stroke(Color.orange,
-                            style: StrokeStyle(lineWidth: diameter * 0.045, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                .stroke(Color.primary.opacity(0.08), lineWidth: line)
+            DialTicks()
+                .padding(diameter * 0.075)
+            TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !sw.isRunning)) { _ in
+                let elapsed = sw.elapsed
+                let fraction = elapsed.truncatingRemainder(dividingBy: 60) / 60
+                ZStack {
+                    Circle()
+                        .trim(from: 0, to: fraction)
+                        .stroke(accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: line * 2.4, height: line * 2.4)
+                        .overlay(Circle().stroke(accent, lineWidth: line * 0.7))
+                        .shadow(color: accent.opacity(0.7), radius: line * 1.2)
+                        .offset(y: -diameter / 2)
+                        .rotationEffect(.degrees(fraction * 360))
+                        .opacity(elapsed > 0 ? 1 : 0)
+                    VStack(spacing: diameter * 0.025) {
+                        Text("GESAMT")
+                            .font(.system(size: max(9, diameter * 0.042), weight: .semibold))
+                            .tracking(1.2)
+                            .foregroundColor(.secondary)
+                        BigTime(text: formatTime(elapsed, hundredths: showHundredths), size: diameter * 0.18)
+                        if sw.isRunning || !sw.laps.isEmpty {
+                            Text("Runde \(sw.laps.count + 1) · \(formatTime(sw.currentLap, hundredths: showHundredths))")
+                                .font(.system(size: max(10, diameter * 0.047)).monospacedDigit())
+                                .foregroundColor(.secondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(Color.primary.opacity(0.06)))
+                        }
+                    }
+                    .padding(diameter * 0.16)
+                }
             }
-            VStack(spacing: 4) {
-                CountdownDisplay(timer: timer, size: fontSize)
-                Text(timer.state == .finished ? "Zeit ist um!" : "von \(formatCountdown(timer.duration))")
-                    .font(.system(size: fontSize * 0.3))
-                    .foregroundColor(timer.state == .finished ? .red : .secondary)
-            }
-            .padding(diameter * 0.1)
         }
         .frame(width: diameter, height: diameter)
     }
 }
 
+/// Timer-Zifferblatt: Ring in Ampelfarben, im Leerlauf Dauer per Ziehen einstellbar
+struct TimerDial: View {
+    @ObservedObject var timer: CountdownTimer
+    var diameter: CGFloat
+    @AppStorage(Prefs.accent) private var accentRaw = AccentTheme.orange.rawValue
+    @State private var lastDragMinutes: Int?
+
+    var body: some View {
+        let accent = AccentTheme.from(accentRaw).color
+        let line = max(6, diameter * 0.055)
+        let animating = timer.state == .running || timer.state == .finished
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animating)) { context in
+            let rest = timer.remaining
+            let idle = timer.state == .idle
+            let fraction: Double = idle ? min(1, timer.duration / 3600) : timer.progress
+            let ringColor: Color = idle ? accent : countdownColor(timer.progress)
+            let t = context.date.timeIntervalSinceReferenceDate
+            let pulse = timer.state == .running && rest <= 10 && rest > 0
+            let pulseScale: CGFloat = pulse ? 1 + 0.025 * CGFloat(sin(t * 2 * .pi)) : 1
+            let blinkOff = timer.state == .finished && Int(t * 2) % 2 == 0
+
+            ZStack {
+                Circle()
+                    .stroke(Color.primary.opacity(0.09), lineWidth: line)
+                Circle()
+                    .trim(from: 0, to: max(0.0005, fraction))
+                    .stroke(
+                        LinearGradient(colors: [ringColor.opacity(0.75), ringColor],
+                                       startPoint: .top, endPoint: .bottom),
+                        style: StrokeStyle(lineWidth: line, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: ringColor.opacity(0.35), radius: line * 0.7)
+                    .animation(.easeInOut(duration: 0.6), value: ringColor)
+                if idle {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: line * 1.5, height: line * 1.5)
+                        .shadow(color: Color.black.opacity(0.3), radius: 3, x: 0, y: 1)
+                        .offset(y: -diameter / 2)
+                        .rotationEffect(.degrees(fraction * 360))
+                }
+                VStack(spacing: 4) {
+                    BigTime(text: formatCountdown(rest), size: diameter * 0.2,
+                            color: timer.state == .finished ? .red : .primary)
+                        .rollingDigits(Int(rest.rounded(.up)), down: true)
+                        .opacity(blinkOff ? 0.3 : 1)
+                    Text(subtitle)
+                        .font(.system(size: max(10, diameter * 0.05), weight: timer.state == .finished ? .semibold : .regular))
+                        .foregroundColor(timer.state == .finished ? .red : .secondary)
+                    if timer.state == .running {
+                        Label("Fertig um \(clockFormatter.string(from: Date().addingTimeInterval(rest))) Uhr",
+                              systemImage: "bell")
+                            .font(.system(size: max(10, diameter * 0.045)))
+                            .foregroundColor(.secondary)
+                    } else if idle {
+                        Text("Am Ring ziehen zum Einstellen")
+                            .font(.system(size: max(9, diameter * 0.04)))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .padding(diameter * 0.15)
+            }
+            .frame(width: diameter, height: diameter)
+            .scaleEffect(pulseScale)
+        }
+        .frame(width: diameter, height: diameter)
+        .contentShape(Circle())
+        .gesture(dragGesture)
+    }
+
+    private var subtitle: String {
+        switch timer.state {
+        case .finished: return "Zeit ist um!"
+        case .paused:   return "Pausiert · von \(formatCountdown(timer.duration))"
+        case .idle:     return "Dauer"
+        case .running:  return "von \(formatCountdown(timer.duration))"
+        }
+    }
+
+    // Im Leerlauf: Winkel am Ring = Minuten (eine Runde = 60 Minuten)
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                guard timer.state == .idle else { return }
+                let dx = value.location.x - diameter / 2
+                let dy = value.location.y - diameter / 2
+                guard (dx * dx + dy * dy).squareRoot() > diameter * 0.3 else { return }
+                var angle = atan2(dx, -dy)
+                if angle < 0 { angle += 2 * .pi }
+                var minutes = Int((angle / (2 * .pi) * 60).rounded())
+                if let last = lastDragMinutes {
+                    if last >= 45 && minutes < 15 { minutes = 60 }      // nicht über 12 Uhr hinaus springen
+                    if last <= 15 && minutes > 45 { minutes = 1 }
+                }
+                minutes = max(1, min(60, minutes))
+                if minutes != lastDragMinutes {
+                    lastDragMinutes = minutes
+                    timer.duration = TimeInterval(minutes * 60)
+                    Haptics.tick()
+                }
+            }
+            .onEnded { _ in lastDragMinutes = nil }
+    }
+}
+
+/// Kleine Glaskapsel als Auswahlknopf
+struct ChipButtonStyle: ButtonStyle {
+    let selected: Bool
+    let accent: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: selected ? .semibold : .medium).monospacedDigit())
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .foregroundColor(selected ? accent : .primary)
+            .glassSurface(in: Capsule(), tint: selected ? accent.opacity(0.28) : nil)
+            .scaleEffect(configuration.isPressed ? 0.93 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
+struct PresetChips: View {
+    @ObservedObject var timer: CountdownTimer
+    @AppStorage(Prefs.accent) private var accentRaw = AccentTheme.orange.rawValue
+    private let minutes = [1, 3, 5, 10, 15, 30]
+
+    var body: some View {
+        let accent = AccentTheme.from(accentRaw).color
+        HStack(spacing: 6) {
+            ForEach(minutes, id: \.self) { m in
+                Button(m == 1 ? "1 Min." : "\(m)") {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                        timer.duration = TimeInterval(m * 60)
+                    }
+                }
+                .buttonStyle(ChipButtonStyle(selected: timer.duration == TimeInterval(m * 60), accent: accent))
+            }
+        }
+        .disabled(timer.state != .idle)
+        .opacity(timer.state == .idle ? 1 : 0.45)
+    }
+}
+
+struct RecentChips: View {
+    @ObservedObject var timer: CountdownTimer
+    @AppStorage(Prefs.accent) private var accentRaw = AccentTheme.orange.rawValue
+
+    var body: some View {
+        let accent = AccentTheme.from(accentRaw).color
+        if !timer.recents.isEmpty && timer.state == .idle {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("ZULETZT BENUTZT")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(0.8)
+                    .foregroundColor(.secondary)
+                HStack(spacing: 6) {
+                    ForEach(timer.recents, id: \.self) { d in
+                        Button(shortDuration(d)) {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { timer.duration = d }
+                        }
+                        .buttonStyle(ChipButtonStyle(selected: timer.duration == d, accent: accent))
+                    }
+                }
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
 struct DurationPicker: View {
     @ObservedObject var timer: CountdownTimer
-    var compact: Bool = false
 
     private var hours: Binding<Int> {
         Binding(get: { Int(timer.duration) / 3600 },
@@ -1069,21 +1437,12 @@ struct DurationPicker: View {
     }
 
     var body: some View {
-        VStack(spacing: compact ? 8 : 12) {
-            HStack(spacing: 4) {
-                unit(hours, range: 0..<24, label: "Std.")
-                unit(minutes, range: 0..<60, label: "Min.")
-                unit(seconds, range: 0..<60, label: "Sek.")
-            }
-
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(CountdownTimer.presetMinutes, id: \.self) { m in
-                    Button("\(m) Min.") { timer.duration = TimeInterval(m * 60) }
-                        .controlSize(compact ? .small : .regular)
-                }
-            }
+        HStack(spacing: 4) {
+            unit(hours, range: 0..<24, label: "Std.")
+            unit(minutes, range: 0..<60, label: "Min.")
+            unit(seconds, range: 0..<60, label: "Sek.")
         }
+        .controlSize(.small)
     }
 
     private func unit(_ value: Binding<Int>, range: Range<Int>, label: String) -> some View {
@@ -1094,113 +1453,180 @@ struct DurationPicker: View {
                 }
             }
             .labelsHidden()
-            .frame(width: compact ? 58 : 64)
+            .frame(width: 56)
             Text(label)
-                .font(compact ? .caption : .callout)
+                .font(.caption)
                 .foregroundColor(.secondary)
         }
     }
 }
 
+/// Runder Glasknopf mit Symbol und Beschriftung darunter
+struct IconRoundButton: View {
+    let symbol: String
+    let label: String
+    let color: Color
+    var size: CGFloat = 74
+    var disabled: Bool = false
+    var spaceShortcut: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.31, weight: .semibold))
+        }
+        .buttonStyle(RoundButtonStyle(color: color, size: size))
+        .accessibilityLabel(label)
+        .help(label)
+
+        VStack(spacing: 6) {
+            if spaceShortcut {
+                button.keyboardShortcut(.space, modifiers: [])
+            } else {
+                button
+            }
+            Text(label)
+                .font(.system(size: max(11, size * 0.15), weight: .medium))
+                .foregroundColor(.secondary)
+        }
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1)
+    }
+}
+
 struct ControlButtons: View {
     @ObservedObject var sw: Stopwatch
-    var size: CGFloat = 96
-    var spacing: CGFloat = 48
+    var size: CGFloat = 74
+    var spacing: CGFloat = 56
 
     var body: some View {
         HStack(spacing: spacing) {
-            Button(sw.isRunning ? "Runde" : "Zurücksetzen") {
-                sw.isRunning ? sw.lap() : sw.reset()
+            IconRoundButton(symbol: sw.isRunning ? "flag.fill" : "arrow.counterclockwise",
+                            label: sw.isRunning ? "Runde" : "Zurücksetzen",
+                            color: .gray, size: size,
+                            disabled: !sw.isRunning && sw.accumulated == 0) {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                    sw.isRunning ? sw.lap() : sw.reset()
+                }
             }
-            .buttonStyle(RoundButtonStyle(color: .gray, size: size))
-            .disabled(!sw.isRunning && sw.accumulated == 0)
-            .opacity(!sw.isRunning && sw.accumulated == 0 ? 0.4 : 1)
-
-            Button(sw.isRunning ? "Stopp" : "Start") {
+            IconRoundButton(symbol: sw.isRunning ? "pause.fill" : "play.fill",
+                            label: sw.isRunning ? "Stopp" : "Start",
+                            color: sw.isRunning ? .red : .green, size: size,
+                            spaceShortcut: true) {
                 sw.toggle()
             }
-            .buttonStyle(RoundButtonStyle(color: sw.isRunning ? .red : .green, size: size))
-            .keyboardShortcut(.space, modifiers: [])
         }
     }
 }
 
 struct TimerButtons: View {
     @ObservedObject var timer: CountdownTimer
-    var size: CGFloat = 96
-    var spacing: CGFloat = 48
+    var size: CGFloat = 74
+    var spacing: CGFloat = 56
 
-    private var mainTitle: String {
+    private var main: (symbol: String, label: String, color: Color) {
         switch timer.state {
-        case .idle:     return "Start"
-        case .running:  return "Pause"
-        case .paused:   return "Weiter"
-        case .finished: return "OK"
-        }
-    }
-
-    private var mainColor: Color {
-        switch timer.state {
-        case .idle, .paused: return .green
-        case .running:       return .orange
-        case .finished:      return .red
+        case .idle:     return ("play.fill", "Start", .green)
+        case .running:  return ("pause.fill", "Pause", .orange)
+        case .paused:   return ("play.fill", "Weiter", .green)
+        case .finished: return ("checkmark", "OK", .red)
         }
     }
 
     var body: some View {
         HStack(spacing: spacing) {
-            Button("Abbrechen") { timer.reset() }
-                .buttonStyle(RoundButtonStyle(color: .gray, size: size))
-                .disabled(timer.state == .idle)
-                .opacity(timer.state == .idle ? 0.4 : 1)
-
-            Button(mainTitle) { timer.toggle() }
-                .buttonStyle(RoundButtonStyle(color: mainColor, size: size))
-                .disabled(timer.state == .idle && timer.duration == 0)
-                .keyboardShortcut(.space, modifiers: [])
+            IconRoundButton(symbol: "xmark", label: "Abbrechen", color: .gray, size: size,
+                            disabled: timer.state == .idle) {
+                timer.reset()
+            }
+            IconRoundButton(symbol: main.symbol, label: main.label, color: main.color, size: size,
+                            disabled: timer.state == .idle && timer.duration == 0,
+                            spaceShortcut: true) {
+                timer.toggle()
+            }
         }
+    }
+}
+
+struct LapRow: View {
+    enum Kind { case normal, fastest, slowest }
+    let lap: Lap
+    let fraction: Double
+    let kind: Kind
+    let hundredths: Bool
+
+    var body: some View {
+        let color: Color = kind == .fastest ? .green : kind == .slowest ? .red : .primary
+        HStack(spacing: 10) {
+            Text("Runde \(lap.number)")
+                .foregroundColor(.secondary)
+                .frame(width: 66, alignment: .leading)
+            GeometryReader { g in
+                Capsule()
+                    .fill(kind == .normal ? Color.primary.opacity(0.18) : color.opacity(0.8))
+                    .frame(width: max(4, g.size.width * fraction), height: 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .frame(height: 14)
+            Image(systemName: kind == .fastest ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                .font(.system(size: 8))
+                .foregroundColor(color)
+                .opacity(kind == .normal ? 0 : 1)
+            Text(formatTime(lap.split, hundredths: hundredths))
+                .font(.system(size: 13, weight: kind == .normal ? .regular : .semibold).monospacedDigit())
+                .foregroundColor(color)
+                .frame(width: 78, alignment: .trailing)
+        }
+        .font(.system(size: 13))
+        .padding(.vertical, 7)
     }
 }
 
 struct LapList: View {
     @ObservedObject var sw: Stopwatch
+    var compact: Bool = false
     @AppStorage(Prefs.showHundredths) private var showHundredths = true
 
     var body: some View {
-        let list = List(sw.laps) { lap in
-            HStack {
-                Text("Runde \(lap.number)")
-                Spacer()
-                Text(formatTime(lap.split, hundredths: showHundredths))
-                    .font(.body.monospacedDigit())
+        let splits = sw.laps.map(\.split)
+        let maxSplit = splits.max() ?? 1
+        let minSplit = splits.min() ?? 0
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(sw.laps) { lap in
+                    LapRow(lap: lap,
+                           fraction: maxSplit > 0 ? lap.split / maxSplit : 0,
+                           kind: kind(lap.split, min: minSplit, max: maxSplit),
+                           hundredths: showHundredths)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    if lap.id != sw.laps.last?.id {
+                        Divider().opacity(0.5)
+                    }
+                }
             }
-            .foregroundColor(color(for: lap))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
         }
-        if #available(macOS 13.0, *) {
-            list
-                .scrollContentBackground(.hidden)
-                .padding(.vertical, 4)
-                .glassSurface(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 14)
-                .padding(.bottom, 6)
-        } else {
-            list
-        }
+        .glassSurface(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, compact ? 0 : 16)
+        .padding(.bottom, compact ? 0 : 4)
     }
 
-    // Schnellste Runde grün, langsamste rot (ab 2 Runden)
-    private func color(for lap: Lap) -> Color {
-        guard sw.laps.count >= 2 else { return .primary }
-        let splits = sw.laps.map(\.split)
-        if lap.split == splits.min() { return .green }
-        if lap.split == splits.max() { return .red }
-        return .primary
+    private func kind(_ s: TimeInterval, min: TimeInterval, max: TimeInterval) -> LapRow.Kind {
+        guard sw.laps.count >= 2 else { return .normal }
+        if s == min { return .fastest }
+        if s == max { return .slowest }
+        return .normal
     }
 }
 
 struct RoundButtonStyle: ButtonStyle {
     let color: Color
-    var size: CGFloat = 96
+    var size: CGFloat = 74
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -1211,8 +1637,8 @@ struct RoundButtonStyle: ButtonStyle {
             .foregroundColor(color)
             .frame(width: size, height: size)
             .glassSurface(in: Circle(), tint: color.opacity(configuration.isPressed ? 0.36 : 0.20))
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.5), value: configuration.isPressed)
             .contentShape(Circle())
     }
 }
@@ -1222,14 +1648,12 @@ struct RoundButtonStyle: ButtonStyle {
 struct StopwatchPanel: View {
     @ObservedObject private var sw = Stopwatch.shared
     var compact: Bool = false
+    var dial: CGFloat = 240
 
     var body: some View {
-        VStack(spacing: compact ? 14 : 24) {
-            TimeDisplay(sw: sw, size: compact ? 42 : 60)
-                .padding(.horizontal)
-
-            ControlButtons(sw: sw, size: compact ? 72 : 96, spacing: compact ? 32 : 48)
-
+        VStack(spacing: compact ? 12 : 18) {
+            StopwatchDial(sw: sw, diameter: dial)
+            ControlButtons(sw: sw, size: compact ? 58 : 72, spacing: compact ? 40 : 56)
             if sw.laps.isEmpty {
                 Spacer(minLength: 0)
                 Text(compact ? "Noch keine Runden"
@@ -1240,7 +1664,7 @@ struct StopwatchPanel: View {
                     .padding(.horizontal)
                 Spacer(minLength: 0)
             } else {
-                LapList(sw: sw)
+                LapList(sw: sw, compact: compact)
             }
         }
     }
@@ -1249,23 +1673,23 @@ struct StopwatchPanel: View {
 struct TimerPanel: View {
     @ObservedObject private var timer = CountdownTimer.shared
     var compact: Bool = false
+    var dial: CGFloat = 240
 
     var body: some View {
-        VStack(spacing: compact ? 12 : 20) {
-            if timer.state == .idle {
-                CountdownDisplay(timer: timer, size: compact ? 42 : 60)
-                    .padding(.horizontal)
-                DurationPicker(timer: timer, compact: compact)
-                    .padding(.horizontal, compact ? 0 : 16)
-            } else {
-                CountdownRing(timer: timer,
-                              diameter: compact ? 170 : 230,
-                              fontSize: compact ? 34 : 46)
+        VStack(spacing: compact ? 10 : 14) {
+            PresetChips(timer: timer)
+            TimerDial(timer: timer, diameter: dial)
+            if timer.state == .idle && !compact {
+                DurationPicker(timer: timer)
+                    .transition(.opacity)
             }
-
-            TimerButtons(timer: timer, size: compact ? 72 : 96, spacing: compact ? 32 : 48)
+            TimerButtons(timer: timer, size: compact ? 58 : 72, spacing: compact ? 40 : 56)
+            if !compact {
+                RecentChips(timer: timer)
+            }
             Spacer(minLength: 0)
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: timer.state)
     }
 }
 
@@ -1275,38 +1699,51 @@ struct ContentView: View {
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
-        VStack(spacing: 20) {
-            ModePicker()
-                .padding(.horizontal, 50)
-                .padding(.top, 16)
+        GeometryReader { geo in
+            let dial = max(150, min(geo.size.width - 80, geo.size.height * 0.40))
+            VStack(spacing: 16) {
+                ModePicker()
+                    .padding(.horizontal, 50)
+                    .padding(.top, 10)
 
-            Group {
-                switch state.mode {
-                case .stopwatch: StopwatchPanel()
-                case .timer:     TimerPanel()
+                ZStack {
+                    switch state.mode {
+                    case .stopwatch:
+                        StopwatchPanel(dial: dial)
+                            .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity),
+                                                    removal: .move(edge: .leading).combined(with: .opacity)))
+                    case .timer:
+                        TimerPanel(dial: dial)
+                            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                                    removal: .move(edge: .trailing).combined(with: .opacity)))
+                    }
                 }
+                .frame(maxHeight: .infinity)
+                .clipped()
+
+                HStack(spacing: 18) {
+                    Button {
+                        AppDelegate.shared.toggleMini()
+                    } label: {
+                        Label(state.miniVisible ? "Mini ausblenden" : "Mini-Fenster", systemImage: "pip")
+                    }
+                    .help("Schwebendes Mini-Fenster, immer im Vordergrund (M)")
+
+                    Button {
+                        AppDelegate.shared.showBoard()
+                    } label: {
+                        Label("Timer-Tafel", systemImage: "square.grid.2x2")
+                    }
+                    .help("Mehrere beschriftbare Timer gleichzeitig, auch im Vollbild (⌘2)")
+                }
+                .glassButtons()
+                .padding(.bottom, 14)
             }
-            .frame(maxHeight: .infinity)
-
-            HStack(spacing: 18) {
-                Button {
-                    AppDelegate.shared.toggleMini()
-                } label: {
-                    Label(state.miniVisible ? "Mini ausblenden" : "Mini-Fenster", systemImage: "pip")
-                }
-                .help("Schwebendes Mini-Fenster, immer im Vordergrund (M)")
-
-                Button {
-                    AppDelegate.shared.showBoard()
-                } label: {
-                    Label("Timer-Tafel", systemImage: "square.grid.2x2")
-                }
-                .help("Mehrere beschriftbare Timer gleichzeitig, auch im Vollbild (⌘2)")
-            }
-            .glassButtons()
-            .padding(.bottom, 14)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .frame(minWidth: 320, idealWidth: 340, minHeight: 500, idealHeight: 560)
+        .animation(.spring(response: 0.45, dampingFraction: 0.86), value: state.mode)
+        .background(AccentGlow())
+        .frame(minWidth: 340, idealWidth: 360, minHeight: 620, idealHeight: 700)
         .background(shortcutButtons)
     }
 
@@ -1314,14 +1751,18 @@ struct ContentView: View {
     private var shortcutButtons: some View {
         ZStack {
             Button("Runde") {
-                if state.mode == .stopwatch { Stopwatch.shared.lap() }
+                if state.mode == .stopwatch {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { Stopwatch.shared.lap() }
+                }
             }
             .keyboardShortcut("l", modifiers: [])
 
             Button("Zurücksetzen") {
                 switch state.mode {
                 case .stopwatch:
-                    if !Stopwatch.shared.isRunning { Stopwatch.shared.reset() }
+                    if !Stopwatch.shared.isRunning {
+                        withAnimation { Stopwatch.shared.reset() }
+                    }
                 case .timer:
                     CountdownTimer.shared.reset()
                 }
@@ -1343,20 +1784,24 @@ struct ContentView: View {
 // MARK: - Popover in der Menüleiste
 
 struct PopoverView: View {
-    static let width: CGFloat = 300
-    static let height: CGFloat = 440
+    static let width: CGFloat = 310
+    static let height: CGFloat = 540
 
     @ObservedObject private var state = AppState.shared
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             ModePicker()
                 .padding(.horizontal, 30)
 
-            Group {
+            ZStack {
                 switch state.mode {
-                case .stopwatch: StopwatchPanel(compact: true)
-                case .timer:     TimerPanel(compact: true)
+                case .stopwatch:
+                    StopwatchPanel(compact: true, dial: 200)
+                        .transition(.opacity)
+                case .timer:
+                    TimerPanel(compact: true, dial: 200)
+                        .transition(.opacity)
                 }
             }
             .frame(maxHeight: .infinity)
@@ -1395,87 +1840,189 @@ struct PopoverView: View {
             .buttonStyle(.borderless)
         }
         .padding(16)
+        .animation(.easeInOut(duration: 0.25), value: state.mode)
+        .background(AccentGlow())
         .frame(width: PopoverView.width, height: PopoverView.height)
     }
 }
 
-// MARK: - Mini-Fenster
+// MARK: - Mini-Fenster (Kapsel)
+
+struct MiniRing: View {
+    let fraction: Double
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.2), lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: max(0.001, fraction))
+                .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: 30, height: 30)
+    }
+}
 
 struct MiniView: View {
+    /// Feste Größe des (durchsichtigen) Fensters; die Kapsel wächst darin nach links
+    static let panelSize = NSSize(width: 380, height: 86)
+
     @ObservedObject private var state = AppState.shared
     @ObservedObject private var sw = Stopwatch.shared
     @ObservedObject private var timer = CountdownTimer.shared
+    @AppStorage(Prefs.miniStyle) private var styleRaw = MiniStyle.ring.rawValue
+    @AppStorage(Prefs.miniButtonsAlways) private var buttonsAlways = false
+    @AppStorage(Prefs.showHundredths) private var showHundredths = true
+    @AppStorage(Prefs.accent) private var accentRaw = AccentTheme.orange.rawValue
+    @State private var hovering = false
     var onClose: () -> Void
 
+    private struct Info {
+        var text: String
+        var fraction: Double
+        var color: Color
+        var finished: Bool
+    }
+
+    private var ticking: Bool {
+        state.mode == .stopwatch ? sw.isRunning : (timer.state == .running || timer.state == .finished)
+    }
+
+    private func info() -> Info {
+        let accent = AccentTheme.from(accentRaw).color
+        switch state.mode {
+        case .stopwatch:
+            let e = sw.elapsed
+            return Info(text: formatTime(e, hundredths: showHundredths),
+                        fraction: e > 0 ? e.truncatingRemainder(dividingBy: 60) / 60 : 0,
+                        color: accent, finished: false)
+        case .timer:
+            if timer.state == .finished {
+                return Info(text: "00:00", fraction: 0, color: .red, finished: true)
+            }
+            if timer.state == .idle {
+                return Info(text: formatCountdown(timer.duration), fraction: 1, color: accent, finished: false)
+            }
+            return Info(text: formatCountdown(timer.remaining), fraction: timer.progress,
+                        color: countdownColor(timer.progress), finished: false)
+        }
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: state.mode == .timer ? "timer" : "stopwatch")
-                .font(.system(size: 13))
-                .foregroundColor(.secondary)
-                .help("Klicken zum Wechseln zwischen Stoppuhr und Timer")
-                .onTapGesture { state.toggleMode() }
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            capsule
+        }
+        .padding(.horizontal, 10)
+        .frame(width: MiniView.panelSize.width, height: MiniView.panelSize.height)
+    }
 
-            Group {
-                switch state.mode {
-                case .stopwatch:
-                    TimeDisplay(sw: sw, size: 28, weight: .medium)
-                case .timer:
-                    CountdownDisplay(timer: timer, size: 28, weight: .medium)
+    private var capsule: some View {
+        let style = MiniStyle(rawValue: styleRaw) ?? .ring
+        let showButtons = hovering || buttonsAlways
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !ticking)) { context in
+            let i = info()
+            let pulse = i.finished ? 0.5 + 0.5 * sin(context.date.timeIntervalSinceReferenceDate * 4) : 0
+            HStack(spacing: 10) {
+                if i.finished {
+                    Text("Zeit um!")
+                        .font(.system(size: 20, weight: .bold))
+                } else {
+                    if style == .ring {
+                        MiniRing(fraction: i.fraction, color: i.color)
+                    }
+                    if state.mode == .stopwatch && style == .ring {
+                        Text("Stoppuhr")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.65))
+                    }
+                    BigTime(text: i.text, size: 24, weight: .medium, color: .white)
+                        .fixedSize()
+                }
+                if showButtons || i.finished {
+                    buttons(finished: i.finished)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .frame(minWidth: 160, alignment: .leading)
-
-            switch state.mode {
-            case .stopwatch:
-                Button { sw.toggle() } label: {
-                    Image(systemName: sw.isRunning ? "pause.fill" : "play.fill")
-                        .foregroundColor(sw.isRunning ? .red : .green)
+            .padding(.leading, style == .ring && !i.finished ? 12 : 22)
+            .padding(.trailing, (showButtons || i.finished) ? 8 : 22)
+            .frame(height: 52)
+            .background(
+                GeometryReader { g in
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [i.color.opacity(0.85), i.color.opacity(0.6)],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: g.size.width * CGFloat(i.fraction))
+                        Spacer(minLength: 0)
+                    }
                 }
-                .help(sw.isRunning ? "Stopp" : "Start")
-
-                Button { sw.isRunning ? sw.lap() : sw.reset() } label: {
-                    Image(systemName: sw.isRunning ? "flag.fill" : "arrow.counterclockwise")
-                }
-                .help(sw.isRunning ? "Runde" : "Zurücksetzen")
-                .disabled(!sw.isRunning && sw.accumulated == 0)
-
-            case .timer:
-                Button { timer.toggle() } label: {
-                    Image(systemName: timerIcon)
-                        .foregroundColor(timer.state == .running ? .orange
-                                         : timer.state == .finished ? .red : .green)
-                }
-                .help(timer.state == .running ? "Pause" : timer.state == .finished ? "Alarm beenden" : "Start")
-                .disabled(timer.state == .idle && timer.duration == 0)
-
-                Button { timer.reset() } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                }
-                .help("Abbrechen")
-                .disabled(timer.state == .idle)
+                .opacity(style == .fill && !i.finished ? 1 : 0)
+                .clipShape(Capsule())
+            )
+            .background(Capsule().fill(Color.red.opacity(i.finished ? 0.85 : 0)))
+            .glassSurface(in: Capsule(), tint: Color.black.opacity(0.45))
+            .shadow(color: Color.red.opacity(i.finished ? 0.35 * pulse : 0), radius: 14)
+            .foregroundColor(.white)
+            .animation(.easeInOut(duration: 0.4), value: i.color)
+        }
+        .onHover { h in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) { hovering = h }
+        }
+        .contextMenu {
+            Button(state.mode == .stopwatch ? "Zum Timer wechseln" : "Zur Stoppuhr wechseln") { state.toggleMode() }
+            Picker("Darstellung", selection: $styleRaw) {
+                ForEach(MiniStyle.allCases) { s in Text(s.title).tag(s.rawValue) }
             }
+            Toggle("Knöpfe immer anzeigen", isOn: $buttonsAlways)
+            Divider()
+            Button("Mini-Fenster schließen", action: onClose)
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.82), value: showButtons)
+    }
 
+    private func miniButton(_ symbol: String, _ help: String, tint: Color? = nil,
+                            action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(tint ?? .white)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill((tint ?? Color.white).opacity(0.2)))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    @ViewBuilder
+    private func buttons(finished: Bool) -> some View {
+        HStack(spacing: 6) {
+            if finished {
+                miniButton("checkmark", "Alarm beenden", tint: .white) { timer.reset() }
+            } else if state.mode == .stopwatch {
+                miniButton(sw.isRunning ? "pause.fill" : "play.fill", sw.isRunning ? "Stopp" : "Start",
+                           tint: sw.isRunning ? .red : .green) { sw.toggle() }
+                miniButton(sw.isRunning ? "flag.fill" : "arrow.counterclockwise",
+                           sw.isRunning ? "Runde" : "Zurücksetzen") {
+                    sw.isRunning ? sw.lap() : sw.reset()
+                }
+            } else {
+                miniButton(timer.state == .running ? "pause.fill" : "play.fill",
+                           timer.state == .running ? "Pause" : "Start",
+                           tint: timer.state == .running ? .orange : .green) { timer.toggle() }
+                miniButton("arrow.counterclockwise", "Abbrechen") { timer.reset() }
+            }
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.white.opacity(0.7))
+                    .frame(width: 26, height: 36)
             }
+            .buttonStyle(.plain)
             .help("Mini-Fenster schließen")
-        }
-        .font(.system(size: 17))
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(10)          // Platz für den Schatten des Glases
-        .fixedSize()
-    }
-
-    private var timerIcon: String {
-        switch timer.state {
-        case .running:  return "pause.fill"
-        case .finished: return "checkmark"
-        default:        return "play.fill"
         }
     }
 }
@@ -1484,12 +2031,16 @@ struct MiniView: View {
 
 struct SettingsView: View {
     @AppStorage(Prefs.appearance)        private var appearance = AppearanceOption.system.rawValue
+    @AppStorage(Prefs.accent)            private var accentRaw = AccentTheme.orange.rawValue
+    @AppStorage(Prefs.accentGlow)        private var accentGlow = true
     @AppStorage(Prefs.showMenuBarIcon)   private var showMenuBarIcon = true
     @AppStorage(Prefs.showTimeInMenuBar) private var showTimeInMenuBar = true
     @AppStorage(Prefs.showDockIcon)      private var showDockIcon = true
     @AppStorage(Prefs.minimizeToMenuBar) private var minimizeToMenuBar = true
     @AppStorage(Prefs.showHundredths)    private var showHundredths = true
     @AppStorage(Prefs.miniAboveAll)      private var miniAboveAll = false
+    @AppStorage(Prefs.miniStyle)         private var miniStyle = MiniStyle.ring.rawValue
+    @AppStorage(Prefs.miniButtonsAlways) private var miniButtonsAlways = false
     @AppStorage(Prefs.timerSound)        private var timerSound = "Glass"
     @AppStorage(Prefs.timerRepeatSound)  private var timerRepeatSound = true
 
@@ -1516,9 +2067,27 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 260)
-                Text("„System“ folgt der Einstellung von macOS.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    ForEach(AccentTheme.allCases) { theme in
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { accentRaw = theme.rawValue }
+                        } label: {
+                            Circle()
+                                .fill(theme.color)
+                                .frame(width: 24, height: 24)
+                                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                                .padding(3)
+                                .overlay(Circle().stroke(theme.color, lineWidth: accentRaw == theme.rawValue ? 2.5 : 0))
+                        }
+                        .buttonStyle(.plain)
+                        .help(theme.title)
+                        .accessibilityLabel("Akzentfarbe \(theme.title)")
+                    }
+                    Text(AccentTheme.from(accentRaw).title)
+                        .foregroundColor(.secondary)
+                }
+                Toggle("Farbschimmer hinter dem Glas", isOn: $accentGlow)
             }
 
             section("Menüleiste und Dock") {
@@ -1538,6 +2107,16 @@ struct SettingsView: View {
 
             section("Anzeige") {
                 Toggle("Hundertstelsekunden anzeigen (Stoppuhr)", isOn: $showHundredths)
+                HStack {
+                    Text("Mini-Fenster:")
+                    Picker("Mini-Fenster", selection: $miniStyle) {
+                        ForEach(MiniStyle.allCases) { s in Text(s.title).tag(s.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 160)
+                }
+                Toggle("Knöpfe im Mini-Fenster immer anzeigen (sonst beim Darüberfahren)", isOn: $miniButtonsAlways)
                 Toggle("Mini-Fenster auch über Menüleiste und Dock halten", isOn: $miniAboveAll)
             }
 
@@ -1574,7 +2153,7 @@ struct SettingsView: View {
             }
         }
         .padding(24)
-        .frame(width: 480, alignment: .leading)
+        .frame(width: 500, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -1594,12 +2173,32 @@ struct SettingsView: View {
 
 // MARK: - Timer-Tafel: Modell
 
+enum BoardPalette {
+    static let names = ["Rot", "Orange", "Gelb", "Grün", "Blau", "Lila", "Grau"]
+    static let colors: [Color] = [
+        Color(red: 1.00, green: 0.27, blue: 0.23),
+        Color(red: 1.00, green: 0.62, blue: 0.04),
+        Color(red: 1.00, green: 0.80, blue: 0.00),
+        Color(red: 0.19, green: 0.70, blue: 0.35),
+        Color(red: 0.04, green: 0.52, blue: 1.00),
+        Color(red: 0.61, green: 0.36, blue: 0.96),
+        Color(red: 0.56, green: 0.56, blue: 0.58)
+    ]
+    /// Symbole zur Auswahl ("" = keins)
+    static let icons = ["", "person.2.fill", "book.fill", "pencil", "cup.and.saucer.fill",
+                        "figure.walk", "music.note", "lightbulb.fill", "star.fill"]
+
+    static func color(_ index: Int) -> Color { colors[((index % colors.count) + colors.count) % colors.count] }
+}
+
 struct BoardTimer: Identifiable, Equatable {
     enum State { case idle, running, paused, finished }
 
     let id: UUID
     var name: String
     var duration: TimeInterval
+    var colorIndex: Int = 4
+    var icon: String = ""
     var state: State = .idle
     var endUptime: TimeInterval = 0
     var pausedRemaining: TimeInterval = 0
@@ -1631,6 +2230,8 @@ final class BoardModel: ObservableObject {
         var id: UUID
         var name: String
         var duration: TimeInterval
+        var colorIndex: Int?
+        var icon: String?
     }
 
     private init() {
@@ -1654,7 +2255,10 @@ final class BoardModel: ObservableObject {
     func add() {
         guard timers.count < BoardModel.maxTimers else { return }
         let duration = timers.last?.duration ?? 600
-        timers.append(BoardTimer(id: UUID(), name: "Gruppe \(timers.count + 1)", duration: duration))
+        // Nächste Farbe, die noch nicht vergeben ist
+        let used = Set(timers.map(\.colorIndex))
+        let color = (0..<BoardPalette.colors.count).first { !used.contains($0) } ?? timers.count % BoardPalette.colors.count
+        timers.append(BoardTimer(id: UUID(), name: "Gruppe \(timers.count + 1)", duration: duration, colorIndex: color))
         save()
     }
 
@@ -1667,6 +2271,18 @@ final class BoardModel: ObservableObject {
     func setName(_ id: UUID, _ name: String) {
         guard let i = index(id), timers[i].name != name else { return }
         timers[i].name = name
+        save()
+    }
+
+    func setColor(_ id: UUID, _ colorIndex: Int) {
+        guard let i = index(id) else { return }
+        timers[i].colorIndex = colorIndex
+        save()
+    }
+
+    func setIcon(_ id: UUID, _ icon: String) {
+        guard let i = index(id) else { return }
+        timers[i].icon = icon
         save()
     }
 
@@ -1755,10 +2371,12 @@ final class BoardModel: ObservableObject {
         schedule()
     }
 
-    // MARK: Speichern (Namen und Dauern; laufende Timer starten nach dem Neustart wieder bei null)
+    // MARK: Speichern (Namen, Dauern, Farben, Symbole; laufende Timer starten nach dem Neustart bei null)
 
     private func save() {
-        let saved = timers.map { Saved(id: $0.id, name: $0.name, duration: $0.duration) }
+        let saved = timers.map {
+            Saved(id: $0.id, name: $0.name, duration: $0.duration, colorIndex: $0.colorIndex, icon: $0.icon)
+        }
         if let data = try? JSONEncoder().encode(saved) {
             UserDefaults.standard.set(data, forKey: Prefs.board)
         }
@@ -1768,11 +2386,14 @@ final class BoardModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Prefs.board),
            let saved = try? JSONDecoder().decode([Saved].self, from: data),
            !saved.isEmpty {
-            timers = saved.map { BoardTimer(id: $0.id, name: $0.name, duration: $0.duration) }
+            timers = saved.enumerated().map { n, s in
+                BoardTimer(id: s.id, name: s.name, duration: s.duration,
+                           colorIndex: s.colorIndex ?? (n == 0 ? 0 : 4), icon: s.icon ?? "person.2.fill")
+            }
         } else {
             timers = [
-                BoardTimer(id: UUID(), name: "Gruppe 1", duration: 600),
-                BoardTimer(id: UUID(), name: "Gruppe 2", duration: 600)
+                BoardTimer(id: UUID(), name: "Gruppe 1", duration: 600, colorIndex: 0, icon: "person.2.fill"),
+                BoardTimer(id: UUID(), name: "Gruppe 2", duration: 600, colorIndex: 4, icon: "person.2.fill")
             ]
         }
     }
@@ -1802,10 +2423,10 @@ enum BoardLayout {
 
 struct BoardView: View {
     @ObservedObject private var board = BoardModel.shared
-    private let spacing: CGFloat = 12
+    private let spacing: CGFloat = 14
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             toolbar
 
             GeometryReader { geo in
@@ -1825,6 +2446,7 @@ struct BoardView: View {
                                     let i = r * cols + c
                                     if i < count {
                                         BoardCard(timer: board.timers[i])
+                                            .transition(.scale(scale: 0.9).combined(with: .opacity))
                                     } else {
                                         Color.clear
                                     }
@@ -1835,7 +2457,9 @@ struct BoardView: View {
                 }
             }
         }
-        .padding(14)
+        .padding(16)
+        .animation(.spring(response: 0.45, dampingFraction: 0.85), value: board.timers.count)
+        .background(AccentGlow())
         .frame(minWidth: 480, idealWidth: 1000, maxWidth: .infinity,
                minHeight: 360, idealHeight: 640, maxHeight: .infinity)
     }
@@ -1885,17 +2509,73 @@ struct PillButtonStyle: ButtonStyle {
             .padding(.horizontal, size * 1.2)
             .padding(.vertical, size * 0.45)
             .glassSurface(in: Capsule(), tint: color.opacity(configuration.isPressed ? 0.34 : 0.18))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.93 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.55), value: configuration.isPressed)
             .contentShape(Capsule())
+    }
+}
+
+/// Auswahl von Farbe und Symbol für einen Tafel-Timer
+struct BoardStylePicker: View {
+    let timer: BoardTimer
+    @ObservedObject private var board = BoardModel.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Farbe")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
+            HStack(spacing: 8) {
+                ForEach(BoardPalette.colors.indices, id: \.self) { i in
+                    Button { board.setColor(timer.id, i) } label: {
+                        Circle()
+                            .fill(BoardPalette.colors[i])
+                            .frame(width: 22, height: 22)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .padding(2)
+                            .overlay(Circle().stroke(BoardPalette.colors[i],
+                                                     lineWidth: (board.timer(timer.id)?.colorIndex ?? -1) == i ? 2.5 : 0))
+                    }
+                    .buttonStyle(.plain)
+                    .help(BoardPalette.names[i])
+                }
+            }
+            Text("Symbol")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
+            HStack(spacing: 6) {
+                ForEach(BoardPalette.icons, id: \.self) { icon in
+                    Button { board.setIcon(timer.id, icon) } label: {
+                        Group {
+                            if icon.isEmpty {
+                                Image(systemName: "nosign")
+                            } else {
+                                Image(systemName: icon)
+                            }
+                        }
+                        .font(.system(size: 13))
+                        .frame(width: 28, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7)
+                                .fill(Color.primary.opacity((board.timer(timer.id)?.icon ?? "") == icon ? 0.16 : 0.05))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .help(icon.isEmpty ? "Kein Symbol" : "Symbol")
+                }
+            }
+        }
+        .padding(14)
     }
 }
 
 struct BoardCard: View {
     let timer: BoardTimer
     @ObservedObject private var board = BoardModel.shared
+    @State private var showStyle = false
 
     private var current: BoardTimer { board.timer(timer.id) ?? timer }
+    private var tint: Color { BoardPalette.color(timer.colorIndex) }
 
     private var nameBinding: Binding<String> {
         Binding(get: { current.name }, set: { board.setName(timer.id, $0) })
@@ -1924,96 +2604,125 @@ struct BoardCard: View {
         case .finished:      return .red
         }
     }
-    private var borderColor: Color {
+    private var statusText: String {
         switch timer.state {
-        case .idle:     return .clear
-        case .running:  return Color.orange.opacity(0.55)
-        case .paused:   return Color.gray.opacity(0.45)
-        case .finished: return .red
+        case .idle:     return "bereit"
+        case .running:  return "läuft"
+        case .paused:   return "pausiert"
+        case .finished: return "Zeit ist um!"
         }
     }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            let timeSize = max(20, min(w * 0.22, h * 0.32))
-            let labelSize = max(13, min(w * 0.065, h * 0.1))
-            let small = max(11, min(w * 0.032, h * 0.055))
+            let timeSize = max(20, min(w * 0.22, h * 0.30))
+            let labelSize = max(13, min(w * 0.06, h * 0.09))
+            let small = max(11, min(w * 0.032, h * 0.052))
 
-            VStack(spacing: h * 0.035) {
-                TextField("Beschriftung …", text: nameBinding)
-                    .textFieldStyle(.plain)
-                    .multilineTextAlignment(.center)
-                    .font(.system(size: labelSize, weight: .bold))
-                    .padding(.horizontal, w * 0.08)
+            TimelineView(.animation(minimumInterval: 1.0 / 20,
+                                    paused: timer.state != .running && timer.state != .finished)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let blink = timer.state == .finished && Int(t * 2) % 2 == 0
+                ZStack {
+                    // Füllstand: die Farbe läuft mit der Zeit nach unten ab
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        LinearGradient(colors: [tint.opacity(0.06), tint.opacity(0.30), tint.opacity(0.40)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: h * CGFloat(timer.progress))
+                    }
+                    .frame(width: w, height: h)
 
-                TimelineView(.animation(minimumInterval: 0.1,
-                                        paused: timer.state != .running && timer.state != .finished)) { context in
-                    let blinkOff = timer.state == .finished
-                        && Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
-                    VStack(spacing: h * 0.035) {
+                    VStack(spacing: h * 0.03) {
+                        HStack(spacing: 8) {
+                            Button { showStyle.toggle() } label: {
+                                HStack(spacing: 5) {
+                                    Circle().fill(tint).frame(width: labelSize * 0.55, height: labelSize * 0.55)
+                                    if !timer.icon.isEmpty {
+                                        Image(systemName: timer.icon)
+                                            .font(.system(size: labelSize * 0.75, weight: .semibold))
+                                    }
+                                }
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Farbe und Symbol wählen")
+                            .popover(isPresented: $showStyle, arrowEdge: .bottom) {
+                                BoardStylePicker(timer: timer)
+                            }
+
+                            TextField("Beschriftung …", text: nameBinding)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: labelSize, weight: .bold))
+                                .fixedSize()
+                        }
+                        .padding(.horizontal, w * 0.06)
+
                         Text(formatCountdown(timer.remaining))
                             .font(.system(size: timeSize, weight: .light, design: .rounded).monospacedDigit())
                             .foregroundColor(timer.state == .finished ? .red : .primary)
-                            .opacity(blinkOff ? 0.35 : 1)
+                            .opacity(blink ? 0.35 : 1)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
+                            .rollingDigits(Int(timer.remaining.rounded(.up)), down: true)
 
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.secondary.opacity(0.18))
-                            Capsule().fill(Color.orange)
-                                .frame(width: w * 0.78 * timer.progress)
-                        }
-                        .frame(width: w * 0.78, height: max(4, h * 0.016))
-                    }
-                }
+                        Text(statusText)
+                            .font(.system(size: small, weight: .semibold))
+                            .foregroundColor(timer.state == .finished ? .red : .secondary)
 
-                if timer.state == .idle {
-                    HStack(spacing: 6) {
-                        TextField("", value: minutesBinding, format: .number)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: small * 4)
-                        Text("Min.")
-                        TextField("", value: secondsBinding, format: .number)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: small * 3.2)
-                        Text("Sek.")
-                        Menu("Schnellwahl") {
-                            ForEach(CountdownTimer.presetMinutes, id: \.self) { m in
-                                Button("\(m) Min.") { board.setDuration(timer.id, TimeInterval(m * 60)) }
+                        if timer.state == .idle {
+                            HStack(spacing: 6) {
+                                TextField("", value: minutesBinding, format: .number)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(width: small * 4)
+                                Text("Min.")
+                                TextField("", value: secondsBinding, format: .number)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(width: small * 3.2)
+                                Text("Sek.")
+                                Menu("Schnellwahl") {
+                                    ForEach(CountdownTimer.presetMinutes, id: \.self) { m in
+                                        Button("\(m) Min.") { board.setDuration(timer.id, TimeInterval(m * 60)) }
+                                    }
+                                }
+                                .fixedSize()
                             }
+                            .font(.system(size: small))
+                            .foregroundColor(.secondary)
                         }
-                        .fixedSize()
-                    }
-                    .font(.system(size: small))
-                    .foregroundColor(.secondary)
-                }
 
-                HStack(spacing: 10) {
-                    Button(mainTitle) { board.toggle(timer.id) }
-                        .buttonStyle(PillButtonStyle(color: mainColor, size: small * 1.15))
-                        .disabled(timer.state == .idle && timer.duration == 0)
-                    Button("Zurücksetzen") { board.reset(timer.id) }
-                        .buttonStyle(PillButtonStyle(color: .gray, size: small * 1.15))
-                        .disabled(timer.state == .idle)
-                        .opacity(timer.state == .idle ? 0.45 : 1)
+                        HStack(spacing: 10) {
+                            Button(mainTitle) {
+                                Haptics.tap()
+                                board.toggle(timer.id)
+                            }
+                            .buttonStyle(PillButtonStyle(color: mainColor, size: small * 1.15))
+                            .disabled(timer.state == .idle && timer.duration == 0)
+                            Button("Zurücksetzen") { board.reset(timer.id) }
+                                .buttonStyle(PillButtonStyle(color: .gray, size: small * 1.15))
+                                .disabled(timer.state == .idle)
+                                .opacity(timer.state == .idle ? 0.45 : 1)
+                        }
+                    }
+                    .padding(.vertical, h * 0.04)
                 }
+                .frame(width: w, height: h)
+                .clipShape(shape)
+                .animation(.easeInOut(duration: 0.5), value: timer.colorIndex)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.vertical, h * 0.04)
         }
-        .glassSurface(in: RoundedRectangle(cornerRadius: 26, style: .continuous),
-                      tint: timer.state == .finished ? Color.red.opacity(0.22) : nil)
-        .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: 2.5)
-        )
+        .glassSurface(in: shape, tint: timer.state == .finished ? Color.red.opacity(0.20) : nil)
+        .overlay(shape.strokeBorder(borderColor, lineWidth: 2.5))
         .overlay(alignment: .topTrailing) {
             Button { confirmRemove() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.secondary)
-                    .padding(10)
+                    .padding(12)
             }
             .buttonStyle(.plain)
             .help("Timer entfernen")
@@ -2022,6 +2731,15 @@ struct BoardCard: View {
             // Klick irgendwo auf die blinkende Karte beendet den Alarm
             if timer.state == .finished { board.reset(timer.id) }
         })
+    }
+
+    private var borderColor: Color {
+        switch timer.state {
+        case .idle:     return .clear
+        case .running:  return tint.opacity(0.55)
+        case .paused:   return Color.gray.opacity(0.45)
+        case .finished: return .red
+        }
     }
 
     private func confirmRemove() {
