@@ -1201,8 +1201,9 @@ struct StopwatchDial: View {
         ZStack {
             Circle()
                 .stroke(Color.primary.opacity(0.08), lineWidth: line)
+                .padding(line / 2)
             DialTicks()
-                .padding(diameter * 0.075)
+                .padding(diameter * 0.075 + line / 2)
             TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !sw.isRunning)) { _ in
                 let elapsed = sw.elapsed
                 let fraction = elapsed.truncatingRemainder(dividingBy: 60) / 60
@@ -1211,12 +1212,13 @@ struct StopwatchDial: View {
                         .trim(from: 0, to: fraction)
                         .stroke(accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
                         .rotationEffect(.degrees(-90))
+                        .padding(line / 2)
                     Circle()
                         .fill(Color.white)
                         .frame(width: line * 2.4, height: line * 2.4)
                         .overlay(Circle().stroke(accent, lineWidth: line * 0.7))
                         .shadow(color: accent.opacity(0.7), radius: line * 1.2)
-                        .offset(y: -diameter / 2)
+                        .offset(y: -(diameter - line) / 2)
                         .rotationEffect(.degrees(fraction * 360))
                         .opacity(elapsed > 0 ? 1 : 0)
                     VStack(spacing: diameter * 0.025) {
@@ -1266,6 +1268,7 @@ struct TimerDial: View {
             ZStack {
                 Circle()
                     .stroke(Color.primary.opacity(0.09), lineWidth: line)
+                    .padding(line / 2)
                 Circle()
                     .trim(from: 0, to: max(0.0005, fraction))
                     .stroke(
@@ -1274,6 +1277,7 @@ struct TimerDial: View {
                         style: StrokeStyle(lineWidth: line, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
+                    .padding(line / 2)
                     .shadow(color: ringColor.opacity(0.35), radius: line * 0.7)
                     .animation(.easeInOut(duration: 0.6), value: ringColor)
                 if idle {
@@ -1281,7 +1285,7 @@ struct TimerDial: View {
                         .fill(Color.white)
                         .frame(width: line * 1.5, height: line * 1.5)
                         .shadow(color: Color.black.opacity(0.3), radius: 3, x: 0, y: 1)
-                        .offset(y: -diameter / 2)
+                        .offset(y: -(diameter - line) / 2)
                         .rotationEffect(.degrees(fraction * 360))
                 }
                 VStack(spacing: 4) {
@@ -1718,7 +1722,7 @@ struct ContentView: View {
                                                     removal: .move(edge: .trailing).combined(with: .opacity)))
                     }
                 }
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
 
                 HStack(spacing: 18) {
